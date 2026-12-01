@@ -70,7 +70,7 @@ export default function TableAnnouncement({value, canManage, online, visible}: {
       {canManage && <button type="button" className="table-announcement-edit" aria-haspopup="dialog"
         aria-label={notice.enabled ? 'Chỉnh sửa thông báo' : 'Thông báo'}
         onClick={() => {setError(''); setDraft(notice);}}>
-        {notice.enabled ? 'Chỉnh sửa' : <><PosIcon name="bell"/>Thông báo</>}
+        {notice.enabled ? <span aria-hidden="true">✍️</span> : <><PosIcon name="bell"/>Thông báo</>}
       </button>}
     </div>}
     {canManage && draft && <ConfirmDialog open title="Thông báo" danger={false} busy={busy}
