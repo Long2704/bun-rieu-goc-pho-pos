@@ -62,6 +62,22 @@ npm run dev
 
 Mở địa chỉ mà terminal hiển thị. Trên Windows PowerShell, nếu gặp lỗi chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm`.
 
+## Bấm thử Thông báo bằng Docker
+
+Mở Docker Desktop và chạy trong thư mục dự án:
+
+```sh
+docker compose -f compose.demo.yaml up --build -d
+```
+
+Mở **http://127.0.0.1:5199**. Đăng nhập bằng `admin@example.test` hoặc `thungan@example.test` để bật, tắt và sửa thông báo. Dùng `phucvu@example.test`, `bep@example.test` hoặc `adminphu@example.test` để thử quyền xem. Mật khẩu chung của các tài khoản giả là `Demo1234`.
+
+Bản này có dữ liệu giả cho **Sơ đồ bàn** và **Thông báo**. Nội dung thông báo được lưu trong bộ nhớ và đặt lại khi khởi động lại container. Bản demo dùng riêng cổng 5199 và không cần cấu hình Supabase hoặc `.env.local`. Để dừng:
+
+```sh
+docker compose -f compose.demo.yaml down
+```
+
 ## Triển khai và kiểm tra
 
 **Vercel:** chọn framework **Vite**, lệnh build `npm run build`, thư mục đầu ra `dist`. Khai báo hai biến môi trường Supabase ở trên rồi triển khai.

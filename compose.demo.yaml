@@ -1,0 +1,14 @@
+name: bun-rieu-pos-demo
+
+services:
+  pos:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    ports:
+      - "127.0.0.1:${POS_DEMO_PORT:-5199}:5199"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5199/').then(response => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
