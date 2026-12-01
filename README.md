@@ -21,6 +21,8 @@ Các chức năng hiển thị theo quyền của tài khoản **Owner (chủ qu
 4. Khách trả tiền → mở bàn → **Thanh toán** → chọn tiền mặt hoặc chuyển khoản.
 5. Chủ quán mở **Báo cáo doanh thu**, chọn ngày và giờ Việt Nam rồi xem hoặc xuất báo cáo.
 
+**Thông báo trên sơ đồ bàn:** Admin và Thu ngân mở **Thông báo**, nhập nội dung (tối đa 240 ký tự), chọn **Bật** hoặc **Tắt** rồi bấm **Lưu**. Khi bật, mọi nhân viên đăng nhập thấy thông báo cạnh tiêu đề **Sơ đồ bàn** sau lần đồng bộ tiếp theo. Chọn **Chỉnh sửa** để cập nhật. Khi tắt, app giữ nội dung để dùng lại.
+
 **Khi mất mạng hoặc chưa rõ thao tác đã thành công:** dùng nút thử lại của yêu cầu đang chờ. Không thu tiền lần nữa hoặc xóa dữ liệu trình duyệt khi chưa xác nhận kết quả.
 
 **Khi có bản cập nhật:** hoàn tất thao tác đang chờ, gửi hoặc chọn lại món chưa gửi; đóng tất cả cửa sổ POS và app đã cài, rồi mở lại.
@@ -65,6 +67,8 @@ Mở địa chỉ mà terminal hiển thị. Trên Windows PowerShell, nếu g�
 **Vercel:** chọn framework **Vite**, lệnh build `npm run build`, thư mục đầu ra `dist`. Khai báo hai biến môi trường Supabase ở trên rồi triển khai.
 
 **Supabase:** thay đổi database và Edge Function được áp dụng riêng; deploy Vercel không tự chạy SQL. Khi nâng cấp, kiểm tra migration đã áp dụng và chỉ chạy phần còn thiếu. Kho mã có các migration kế thừa schema nền, nên không coi đây là bộ cài database mới hoàn toàn tự động.
+
+**Thông báo trên sơ đồ bàn:** áp dụng migration `20261201101000_pos_announcement.sql` sau các migration hiện có rồi triển khai frontend. Thông báo mặc định tắt. Các trình duyệt nhận nội dung cùng lần đồng bộ POS tiếp theo.
 
 Một số lệnh kiểm tra:
 
