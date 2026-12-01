@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
 import PosIcon from './PosIcon';
 import {supabase} from './supabase';
@@ -14,6 +14,35 @@ function readAnnouncement(value: unknown): Announcement | undefined {
     return undefined;
   }
   return {message: notice.message, enabled: notice.enabled, revision: notice.revision};
+}
+
+function AnnouncementMessage({message}: {message: string}) {
+  const text = useRef<HTMLSpanElement>(null);
+  const [canExpand, setCanExpand] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = text.current;
+    if (!element) return;
+    const measure = () => {
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      setCanExpand(element.scrollHeight > Math.ceil(lineHeight * 2));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div className="table-announcement-message" role="status" aria-label="Thông báo">
+    <button type="button" className="table-announcement-read"
+      disabled={!canExpand}
+      aria-expanded={canExpand ? expanded : undefined}
+      onClick={() => setExpanded(value => !value)}>
+      <PosIcon name="bell"/>
+      <span ref={text}>{message}</span>
+    </button>
+  </div>;
 }
 
 export default function TableAnnouncement({value, canManage, online, visible}: {
@@ -63,10 +92,7 @@ export default function TableAnnouncement({value, canManage, online, visible}: {
 
   return <>
     {(notice?.enabled || canManage && notice) && <div className={`table-announcement${notice.enabled ? ' is-enabled' : ''}`}>
-      {notice.enabled && <div className="table-announcement-message" role="status" aria-label="Thông báo">
-        <strong><PosIcon name="bell"/>Thông báo</strong>
-        <p>{notice.message}</p>
-      </div>}
+      {notice.enabled && <AnnouncementMessage key={notice.message} message={notice.message}/>}
       {canManage && <button type="button" className="table-announcement-edit" aria-haspopup="dialog"
         aria-label={notice.enabled ? 'Chỉnh sửa thông báo' : 'Thông báo'}
         onClick={() => {setError(''); setDraft(notice);}}>
