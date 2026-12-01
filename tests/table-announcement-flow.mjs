@@ -8,7 +8,7 @@ const supabaseUrl = process.env.POS_TEST_SUPABASE_URL || 'https://pos-announceme
 const roles = ['admin', 'thu_ngan', 'phuc_vu', 'bep', 'admin_phu'];
 const editable = role => ['admin', 'thu_ngan'].includes(role);
 const noticeText = 'Hôm nay tạm hết bún thêm.';
-const updatedText = 'Đã có bún thêm. <b>Vui lòng báo khách.</b>';
+const updatedText = 'Hôm nay tạm hết bún thêm và chả cua. Khi khách gọi món, vui lòng báo trước và gợi ý đổi sang đậu hũ hoặc giò heo. <b>Thu ngân sẽ cập nhật khi có món trở lại.</b>';
 let announcement = {message: '', enabled: false, revision: 0};
 const writes = [];
 
@@ -65,7 +65,7 @@ const newNotice = page => page.getByRole('button', {name: 'Thông báo', exact: 
 
 try {
   const clients = await Promise.all(roles.map(openTableMap));
-  const [{page: admin}, {page: cashier}] = clients;
+  const [{page: admin}, {page: cashier}, {page: staff}] = clients;
 
   for (const [index, {page}] of clients.entries()) {
     assert.equal(await banner(page).count(), 0);
@@ -84,13 +84,14 @@ try {
   await Promise.all(clients.map(async ({page}, index) => {
     await banner(page).getByText(noticeText, {exact: true}).waitFor();
     assert.equal(await edit(page).count(), editable(roles[index]) ? 1 : 0);
+    assert.equal(await banner(page).getByRole('button').isEnabled(), false);
   }));
 
   for (const width of [320, 390, 1440]) {
     await admin.setViewportSize({width, height: 844});
     const title = await admin.getByRole('heading', {name: 'Sơ đồ bàn', exact: true}).boundingBox();
     const notice = await banner(admin).boundingBox();
-    assert.ok(title && notice && notice.x >= title.x + title.width, 'announcement beside title at ' + width);
+    assert.ok(title && notice && notice.y >= title.y + title.height, 'announcement below title at ' + width);
     assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow at ' + width);
   }
   await edit(admin).click();
@@ -99,6 +100,16 @@ try {
   await dialog(cashier).getByRole('button', {name: 'Lưu', exact: true}).click();
   await banner(cashier).getByText(updatedText, {exact: true}).waitFor();
   assert.equal(await banner(cashier).locator('b').count(), 0);
+
+  const read = banner(staff).getByRole('button', {name: updatedText, exact: true});
+  await banner(staff).locator('button[aria-expanded="false"]').waitFor();
+  const collapsed = await read.boundingBox();
+  await read.click();
+  assert.equal(await read.getAttribute('aria-expanded'), 'true');
+  const expanded = await read.boundingBox();
+  assert.ok(collapsed && expanded && expanded.height > collapsed.height);
+  await read.click();
+  assert.equal(await read.getAttribute('aria-expanded'), 'false');
 
   await dialog(admin).getByRole('alert').filter({hasText: 'Thông báo đã thay đổi trên thiết bị khác.'}).waitFor();
   assert.equal(await dialog(admin).getByRole('button', {name: 'Lưu', exact: true}).isEnabled(), false);
