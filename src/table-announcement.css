@@ -1,0 +1,77 @@
+.workspace-title-row.table-map-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px clamp(8px, 2vw, 24px);
+}
+.table-map-title-row h1 { flex-shrink: 0; }
+.table-announcement { display: flex; min-width: 0; align-items: center; }
+.table-announcement.is-enabled {
+  flex: 1;
+  max-width: 640px;
+  align-items: flex-start;
+  gap: 5px 12px;
+  padding: 8px 10px;
+  background: #ffedb8;
+  color: #632a0a;
+  border: 1px solid #e4a542;
+  border-inline-start: 4px solid #c54f0c;
+  border-radius: 12px;
+}
+.table-announcement-message { flex: 1; min-width: 0; }
+.table-announcement-message strong,
+.table-announcement-edit { display: inline-flex; align-items: center; gap: 5px; }
+.table-announcement-message strong { color: #8a360c; font-size: .85rem; }
+.table-announcement .pos-icon { width: 16px; height: 16px; flex: none; }
+.table-announcement-message p {
+  margin: 2px 0 0;
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.table-announcement .table-announcement-edit {
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid #e0b77c;
+  border-radius: 9px;
+  background: #fffaf0;
+  color: #79330f;
+  font-size: .8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table-announcement.is-enabled .table-announcement-edit {
+  min-width: 36px;
+  justify-content: center;
+}
+.table-announcement-dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 100px;
+  margin-top: 6px;
+  resize: vertical;
+}
+.table-announcement-dialog fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 12px 0;
+  border: 0;
+  padding: 0;
+}
+.table-announcement-dialog fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.table-announcement-dialog fieldset input { width: auto; accent-color: #a33c11; }
+
+@media (max-width: 600px) {
+  .table-announcement.is-enabled { flex-wrap: wrap; }
+  .table-announcement-message { flex-basis: 100%; }
+  .table-announcement.is-enabled .table-announcement-edit { padding: 3px 7px; }
+}

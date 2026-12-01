@@ -9,12 +9,6 @@
 .workspace-heading{position:relative}
 .workspace-heading h1{color:#713219;letter-spacing:-.7px}
 .service-main{min-width:0}
-.table-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px;max-width:570px}
-.overview-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:75px;border:1px solid #F1DECC;border-radius:16px;background:linear-gradient(145deg,#FFF5E8,#FFFDF9);box-shadow:0 3px 12px #8B46100C}
-.overview-stat strong{font-size:25px;line-height:1.1;color:#BC4B10;font-weight:850}
-.overview-stat span{font-size:12px;color:#785342;font-weight:600}
-.overview-stat:nth-child(2){background:#fff}
-.overview-stat:nth-child(3){background:#fff}
 .tables-toolbar{margin-bottom:18px}
 .table-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .table-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:165px;padding:16px 10px;gap:6px;border-radius:20px;background:linear-gradient(145deg,#FFF4E7,#FFFBF6);border:1px solid #F2D8BD;box-shadow:0 4px 14px #9B5A2210}
@@ -61,10 +55,6 @@
  .app-main:before{width:115px;height:65px;opacity:.12}
  .workspace-heading{margin-bottom:14px}
  .workspace-heading h1{font-size:25px}
- .table-overview{gap:8px;margin-bottom:14px}
- .overview-stat{min-height:65px;border-radius:14px}
- .overview-stat strong{font-size:22px}
- .overview-stat span{font-size:11px}
  .tables-toolbar{display:flex;flex-direction:column-reverse;gap:12px;margin-bottom:15px}
  .table-filters{display:flex;gap:6px;width:100%;overflow-x:auto}
  .table-filters button{flex:1;min-width:0;padding:9px 5px;font-size:11px}

@@ -1,0 +1,18 @@
+FROM node:24-bookworm-slim
+
+RUN mkdir /app && chown node:node /app
+WORKDIR /app
+USER node
+
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY --chown=node:node index.html tsconfig.json vite.config.ts ./
+COPY --chown=node:node public ./public
+COPY --chown=node:node src ./src
+COPY --chown=node:node scripts/preview-announcement.mjs ./scripts/
+COPY --chown=node:node tests/support/access.mjs ./tests/support/
+
+ENV POS_DEMO_HOST=0.0.0.0
+EXPOSE 5199
+CMD ["node", "scripts/preview-announcement.mjs"]
