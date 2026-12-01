@@ -121,8 +121,8 @@ export default function DrinksPanel({active,online,realtimeReady,revision,manual
    <button aria-pressed={history} disabled={completing} onClick={()=>{setHistory(true);setCompleteError(false);}}>Lịch sử</button>
   </nav>
   {readError&&<p role="alert">Chưa đồng bộ được phiếu nước. App sẽ tự thử lại khi có kết nối.</p>}
-  {completeError&&<p role="alert">Chưa xác nhận hoàn thành phiếu nước. Bạn có thể vuốt lại.</p>}
-  {!history&&!!tickets?.length&&<p className="drinks-swipe-help" id="drink-swipe-help">Vuốt phiếu sang trái hoặc phải để hoàn thành.</p>}
+  {completeError&&<p role="alert">Chưa xác nhận hoàn thành phiếu nước. Bạn có thể bấm Xong hoặc vuốt lại.</p>}
+  {!history&&!!tickets?.length&&<p className="drinks-swipe-help" id="drink-swipe-help">Bấm Xong hoặc vuốt ngang để hoàn thành.</p>}
   <section className="kitchen-grid" aria-label={history?'Phiếu nước đã hoàn thành':'Phiếu nước đang làm'}
    aria-describedby={!history&&tickets?.length?'drink-swipe-help':undefined}>
    {!tickets&&online&&!readError&&<LoadingIndicator label="Đang tải phiếu nước"/>}
@@ -138,8 +138,8 @@ export default function DrinksPanel({active,online,realtimeReady,revision,manual
       <h2 className="kitchen-table-path">{title}</h2><span>{time}</span>
      </div>
      <TicketOrderLines lines={ticket.items} place={ticket.place} orderedBy={ticket.ordered_by_name}/>
-     {!history&&<button type="button" className="drink-keyboard-complete" data-complete-ticket
-      disabled={!online||readError||completing}>Hoàn thành phiếu nước {title}</button>}
+     {!history&&<button type="button" className="primary" data-complete-ticket
+      aria-label={`Xong phiếu nước ${title}`} disabled={!online||readError||completing}>Xong</button>}
     </SwipeOrderCard>;
    })}
   </section>

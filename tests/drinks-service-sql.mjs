@@ -115,8 +115,8 @@ try{
  alter table order_items add column menu_item_id uuid;
  create table menu_groups(id text primary key,name text not null);
  create table menu_item_groups(item_id uuid primary key,group_id text references menu_groups);
- insert into menu_groups values ('m1',' KhÁc '),('m2','Đồ uống');
- insert into menu_item_groups values ('${uuid(81)}','m1'),('${uuid(82)}','m2');
+ insert into menu_groups values ('m1',' KhÁc '),('m2','Đồ uống'),('m3','Rau thêm');
+ insert into menu_item_groups values ('${uuid(81)}','m1'),('${uuid(82)}','m2'),('${uuid(83)}','m3');
  create function public.submit_order(integer,uuid,jsonb) returns uuid language plpgsql as $$
  declare new_order uuid;
  begin
@@ -135,23 +135,29 @@ try{
  `);
  await db.exec(migration('20261120002342_exclude_other_group_from_drinks.sql'));
  await signIn(waiter);
- const ordered=JSON.stringify([{item_id:uuid(81),name:'Khăn lạnh'},{item_id:uuid(82),name:'Trà đá'}]);
+ const ordered=JSON.stringify([{item_id:uuid(81),name:'Khăn lạnh'},{item_id:uuid(82),name:'Trà đá'},{item_id:uuid(83),name:'Rau thêm'}]);
  const notified=(await one('select notify_service_order(5,$1,$2) as id',[uuid(91),ordered])).id;
- assert.deepEqual((await list(false)).find(t=>t.id===notified).items.map(i=>i.name),['Trà đá']);
- assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[notified])).n,2);
+ assert.deepEqual((await list(false)).find(t=>t.id===notified).items.map(i=>i.name).sort(),['Rau thêm','Trà đá']);
+ assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[notified])).n,3);
  await one('select notify_service_order(5,$1,$2)',[uuid(91),ordered]);
- assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[notified])).n,2);
+ assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[notified])).n,3);
  await db.exec('reset role');
  const draft=(await one('select submit_order(5,$1,$2) as id',[uuid(92),ordered])).id;
  await db.query('update orders set is_draft=true where id=$1',[draft]);
  await signIn(waiter);
  await one('select notify_service_order(5,$1,$2,$3,$4)',[uuid(93),'[]',uuid(31),[draft]]);
- assert.deepEqual((await list(false)).find(t=>t.id===draft).items.map(i=>i.name),['Trà đá']);
- assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[draft])).n,2);
+ assert.deepEqual((await list(false)).find(t=>t.id===draft).items.map(i=>i.name).sort(),['Rau thêm','Trà đá']);
+ assert.equal((await one('select count(*)::integer as n from order_items where order_id=$1',[draft])).n,3);
  await db.exec('reset role');
  await db.query('update public.order_items set paid=true where id=$1',[drink]);
  await signIn(waiter);
  assert.deepEqual((await list(true)).map(ticket=>ticket.id),[order],'Partial payment does not hide an open table');
+ const greensOnly = JSON.stringify([{item_id:uuid(83),name:'Rau thêm'}]);
+ const greensOrder = (await one('select notify_service_order(5,$1,$2) as id',[uuid(94),greensOnly])).id;
+ const greensTicket = (await list(false)).find(ticket=>ticket.id===greensOrder);
+ assert.deepEqual(greensTicket.items.map(item=>item.name),['Rau thêm']);
+ await complete(greensOrder,greensTicket.items.map(item=>({id:item.id,qty:item.target_qty})));
+ assert.equal((await list(true)).find(ticket=>ticket.id===greensOrder).items[0].name,'Rau thêm');
  await db.exec('reset role');
  await db.query('update public.table_sessions set closed_at=now() where id=$1',[uuid(31)]);
  await signIn(waiter);
