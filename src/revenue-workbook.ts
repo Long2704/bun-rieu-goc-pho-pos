@@ -75,7 +75,9 @@ function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:Ex
    const key=normalizedName(item.name),m=byName.get(key),rowKey=m?key:JSON.stringify([key,item.price]);
    const row=rows.get(rowKey)??{name:m?.name??item.name,price:m?.price??item.price,main:(m?.category??item.category)==='bun',counts:Array(8).fill(0),fallback:!m};
    row.counts[band]+=item.qty;rows.set(rowKey,row);
-   if((m?.category??item.category)==='bun'){main[band]+=item.qty;if(item.is_takeaway??isTakeaway(saleName(sale)))takeaway[band]+=item.qty;}
+   const isMain=(m?.category??item.category)==='bun';
+   if(isMain || key==='rieu them' || key==='rieu cua') main[band]+=item.qty;
+   if(isMain && (item.is_takeaway??isTakeaway(saleName(sale)))) takeaway[band]+=item.qty;
    if(key===normalizedName('Chả ốc (Tặng)'))gift[band]+=item.qty;
   }
  }
@@ -91,7 +93,7 @@ function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:Ex
  sheet.rows.push(summary('Số lượng bill',invoices),summary('Chả ốc (Tặng)',gift),summary('Mang về (tô)',takeaway));
  sheet.rows.push([], [cell('Tiền món theo hóa đơn',9),...Array(last-1).fill(cell('')),money(report.gross)], [cell('Chênh lệch giá menu / hóa đơn',9),...Array(last-1).fill(cell('')),money(amount-report.gross)]);
  const notes=[
-  'Dòng xanh: số lượng chỉ cộng nhóm Món chính; cột Thành tiền cộng tất cả món trong bảng.',
+  'Dòng xanh: số lượng gồm nhóm Món chính và Riêu thêm (Riêu cua), mỗi phần tính một lần; cột Thành tiền cộng tất cả món trong bảng.',
   'Mang về (tô): đếm món chính có dấu Mang về trên hóa đơn; dữ liệu cũ chưa có dấu dùng tên bàn bắt đầu bằng “Mang về”.',
   'Chả ốc (Tặng): chỉ đếm đúng món này; không đếm Chả ốc bán thường hoặc món khác có giá 0đ.',
   'Giá là giá menu tại lúc xuất. Thành tiền = Giá × Tổng cộng; thực thu Dashboard không bị thay đổi.',
