@@ -22,6 +22,15 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
  const [bands,setBands]=useState<TimeBand[]>(()=>{try{const saved=JSON.parse(localStorage.getItem(`pos:dashboard-bands:${userId}`)||'null');return restoreReportBands(saved);}catch{return defaultBands;}});
  const controller=useRef<AbortController|null>(null),lock=useRef(false),autoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const exportController=useRef<AbortController|null>(null);
+ // Reuse only a successful export of this exact Dashboard snapshot, in memory.
+ const expiryTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const recentExport=useRef<{source:Data;rows:Sale[];expires:number}|null>(null);
+ useEffect(()=>{
+  recentExport.current=null;
+  exportController.current?.abort();
+  setExporting(false);
+  return ()=>clearTimeout(expiryTimer.current);
+ },[data,active,userId,kind,table,from,to,fromTime,toTime,bands]);
  const [retentionLoaded,setRetentionLoaded]=useState(false);
  const fromLocal=reportTimestamp(from,fromTime),toLocal=reportTimestamp(to,toTime),valid=validReportPeriod(fromLocal,toLocal),bandsValid=validBands(bands);
  useEffect(()=>{if(bandsValid)try{localStorage.setItem(`pos:dashboard-bands:${userId}`,JSON.stringify(bands));}catch{/* Vẫn dùng khung giờ trong phiên này. */}},[bands,bandsValid,userId]);
@@ -56,8 +65,18 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
   try{
    const [{downloadRevenueWorkbook},{loadExcelMenu}]=await Promise.all([import('./revenue-workbook'),import('./revenue-export-menu')]);
    if(request.signal.aborted)return;
-   const [menu,sales]=await Promise.all([loadExcelMenu(request.signal),data?.aggregate?loadDashboardSales(report.from,report.to,request.signal,false,report.generated_at).then(r=>r.rows):Promise.resolve(data?.rows)]);
+   const cached=recentExport.current;
+   const reuse=cached && cached.source===data && performance.now()<cached.expires;
+   const rows=reuse?cached.rows:data?.aggregate
+    ?loadDashboardSales(report.from,report.to,request.signal,false,report.generated_at).then(result=>result.rows)
+    :data?.rows;
+   const [menu,sales]=await Promise.all([loadExcelMenu(request.signal),rows]);
    if(request.signal.aborted)return;
+   if(data?.aggregate && !reuse && sales && sales.length<=5000){
+    clearTimeout(expiryTimer.current);
+    expiryTimer.current=setTimeout(()=>{recentExport.current=null;},60000);
+    recentExport.current={source:data,rows:sales,expires:performance.now()+60000};
+   }
    await downloadRevenueWorkbook(report,sales?.filter(s=>matchesSale(s,kind,table)),{menu,bands,exportedAt:new Date().toISOString()});setError('');
   }catch{if(!request.signal.aborted)setError('Không xuất được Excel. Kiểm tra dữ liệu rồi thử lại.');}
   finally{if(!request.signal.aborted)setExporting(false);}

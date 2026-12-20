@@ -1,3 +1,4 @@
+import {readRetryMs} from './realtime-sync';
 import LoadingIndicator from './LoadingIndicator';
 import {useEffect,useRef,useState} from 'react';
 import {TicketOrderLines} from './KitchenOrderLines';
@@ -25,7 +26,7 @@ function useDrinkList(history:boolean,enabled:boolean,realtimeReady:boolean,revi
   const client=supabase;
   const controller=new AbortController();
   let timer:ReturnType<typeof setTimeout>;
-  let reading=false;
+  let reading=false,failures=0;
   let manualRefresh=lastManualRevision.current!==manualRevision;
   const visible=()=>document.visibilityState==='visible';
   const read=async()=>{
@@ -48,7 +49,9 @@ function useDrinkList(history:boolean,enabled:boolean,realtimeReady:boolean,revi
     if(!controller.signal.aborted){
      lastSettled.current=Date.now();
      lastManualRevision.current=manualRevision;
-     if(visible())timer=setTimeout(()=>void read(),!active||activeRealtime&&healthy?CATALOG_SYNC_MS:LIVE_SYNC_MS);
+     failures=healthy?0:failures+1;
+     const delay=!active||activeRealtime&&healthy?CATALOG_SYNC_MS:readRetryMs(failures)||LIVE_SYNC_MS;
+     if(visible())timer=setTimeout(()=>void read(),delay);
     }
    }
   };

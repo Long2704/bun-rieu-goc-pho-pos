@@ -21,7 +21,7 @@ import {kitchenFulfillmentTitle} from './item-fulfillment';
 import {catalogDue,liveReadDue,LIVE_SYNC_MS} from './sync-policy';
 import {mergeRealtimeDelta} from './realtime-delta';
 import type {LiveSnapshot} from './realtime-delta';
-import {emptyRealtimeStatus,startRealtimeSync,isSessionId} from './realtime-sync';
+import {readRetryMs,emptyRealtimeStatus,startRealtimeSync,isSessionId} from './realtime-sync';
 import type {SyncKind} from './realtime-sync';
 import TableLinkPanel from './TableLinkPanel';
 import {projectLinkedSessions,uniqueSessions} from './linked-tables';
@@ -164,6 +164,7 @@ function App(){
  const refreshDone=useRef<Promise<void>>(Promise.resolve()),lastRefreshOk=useRef(false);
  const sendLock=useRef(false),refreshLock=useRef(false),identity=useRef<string|null>(null);
  useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(Object.values(drafts).some(table=>Object.values(table).some(qty=>qty>0))||pending||sending){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[drafts,pending,sending]);
+ const failedRead=useRef({count:0,at:0});
  const catalogSync=useRef({user:'',at:0}),liveSync=useRef(0),liveSnapshot=useRef<LiveSnapshot|null>(null);
  const [realtimeStatus,setRealtimeStatus]=useState(emptyRealtimeStatus),[authGeneration,setAuthGeneration]=useState(0);
  const bundledUnsupported=useRef(false),revisionUnsupported=useRef(false),catalogVersion=useRef<string|null>(null),catalogBundled=useRef(false);
@@ -185,7 +186,7 @@ function App(){
   return()=>{active=false;subscription.unsubscribe();};
  },[]);
  useEffect(()=>{
-  catalogSync.current={user:'',at:0};liveSync.current=0;liveSnapshot.current=null;setSharedDrinkBadge(undefined);setDrinkCount(undefined);bundledUnsupported.current=false;revisionUnsupported.current=false;catalogVersion.current=null;catalogBundled.current=false;
+  failedRead.current={count:0,at:0};catalogSync.current={user:'',at:0};liveSync.current=0;liveSnapshot.current=null;setSharedDrinkBadge(undefined);setDrinkCount(undefined);bundledUnsupported.current=false;revisionUnsupported.current=false;catalogVersion.current=null;catalogBundled.current=false;
   setChangingPassword(false);setLoadedViews({});setTableSearch('');setTableFilter('all');setReceiptRequest(null);setProfile(null);setMenu([]);setTables([]);setDrafts({});setNotes({});setSelected(null);setPosScreen('order');setSessions([]);setCooking([]);setPending(null);setError('');setMessage('');setLastSync('');setSyncError('');
   if(recovering){setLoading(false);return;}
   if(!session||!supabase)return;
@@ -280,12 +281,21 @@ function App(){
     setTables(prev=>JSON.stringify(prev)===JSON.stringify(t.data??[])?prev:t.data??[]);setSelected(prev=>{if(!prev)return null;const next=(t.data??[]).find(t=>t.id===prev.id);return next&&JSON.stringify(next)!==JSON.stringify(prev)?next:prev;});setMenu(prev=>JSON.stringify(prev)===JSON.stringify(m.data??[])?prev:m.data??[]);catalogSync.current={user,at:Date.now()};}
     if(!onlyCatalog){liveSnapshot.current={sessions:nextSessions,kitchen:k.data as unknown as KitchenOrder[],drinkCounts};
     publishDrinkCounts(user,liveSnapshot.current);
-    setSessions(prev=>JSON.stringify(prev)===JSON.stringify(nextSessions)?prev:nextSessions);setCooking(prev=>JSON.stringify(prev)===JSON.stringify(k.data)?prev:k.data as unknown as KitchenOrder[]);setLastSync(new Date().toLocaleTimeString('vi-VN'));setSyncError('');liveSync.current=Date.now();}lastRefreshOk.current=true;}
-  }catch{if(loadCatalog&&identity.current===user){catalogSync.current={user,at:0};catalogVersion.current=null;}if(identity.current===user)setSyncError('Chưa đồng bộ được đơn hàng. Dữ liệu có thể đã cũ; kiểm tra mạng rồi bấm Đồng bộ.');}
+    setSessions(prev=>JSON.stringify(prev)===JSON.stringify(nextSessions)?prev:nextSessions);setCooking(prev=>JSON.stringify(prev)===JSON.stringify(k.data)?prev:k.data as unknown as KitchenOrder[]);setLastSync(new Date().toLocaleTimeString('vi-VN'));setSyncError('');liveSync.current=Date.now();failedRead.current={count:0,at:0};}lastRefreshOk.current=true;}
+  }catch{
+   if(identity.current===user&&!accessOnly)failedRead.current={count:failedRead.current.count+1,at:Date.now()};
+   if(loadCatalog&&identity.current===user){catalogSync.current={user,at:0};catalogVersion.current=null;}if(identity.current===user)setSyncError('Chưa đồng bộ được đơn hàng. Dữ liệu có thể đã cũ; kiểm tra mạng rồi bấm Đồng bộ.');}
   finally{refreshLock.current=false;finish();}
  },[profile,session?.user.id,acceptGroups,resumeGroupAuto,publishDrinkCounts]);
  useEffect(()=>{
-  void refresh();const timer=setInterval(()=>{if(liveReadDue(realtimeReady.current,lastRefreshOk.current,liveSync.current,document.visibilityState==='visible'))void refresh();},LIVE_SYNC_MS);
+  if(navigator.onLine && document.visibilityState==='visible')void refresh();
+  const timer=setInterval(()=>{
+   if(!navigator.onLine||document.visibilityState!=='visible')return;
+   const {count,at}=failedRead.current;
+   const elapsed=Date.now()-at;
+   if(count && elapsed>=0 && elapsed<readRetryMs(count))return;
+   if(liveReadDue(realtimeReady.current,lastRefreshOk.current,liveSync.current))void refresh();
+  },LIVE_SYNC_MS);
   return()=>{clearInterval(timer);};
  },[refresh,refreshGroups]);
  const refreshDelta=async(ids:readonly string[])=>{
