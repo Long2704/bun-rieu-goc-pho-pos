@@ -10,6 +10,7 @@ let sessions=[{id:'s1',table_id:1,orders:[order(1,1)]},{id:'s2',table_id:2,order
 let bills=[],attempts=[],lostResponse=true,receiptUnavailable=false,role='chu',stale=false,completeCalls=[],cancelCalls=[],applied=new Set(),audit=[],staleCancel=true;
 sessions=sessions.slice(0,2);sessions.forEach(s=>{s.table_path=[s.table_id];s.orders.forEach(o=>o.table_path=[s.table_id]);});let mergeRequests=[],billRequests=[],lostMerge=true;
 await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{if(await mockLegacyMenuGroups(route))return;
+ if(route.request().url().includes("/rpc/list_drink_tickets"))return route.fulfill({json:[]});
  const req=route.request(),u=new URL(req.url());let body;
  if(u.pathname==='/auth/v1/token')body={access_token:'test-access-token',refresh_token:'test-refresh-token',token_type:'bearer',expires_in:3600,user:{id:'payment-test-user',email:'test@example.com',aud:'authenticated',role:'authenticated'}};
  else if(u.pathname==='/auth/v1/user')body={id:'payment-test-user',email:'test@example.com'};
@@ -28,8 +29,8 @@ await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
    return route.fulfill({status:503,json:{message:'Lost merge response'}});
   }body='s2';
  }
- else if(u.pathname==='/rest/v1/rpc/move_bill_items'){
-  const p=req.postDataJSON();billRequests.push(p);assert.equal(p.p_reason,'');const current=sessions.find(s=>s.id===p.p_session_id);current.orders.flatMap(o=>o.order_items).filter(i=>p.p_item_ids.includes(i.id)).forEach(i=>i.bill_no=3);body=3;
+ else if(u.pathname==='/rest/v1/rpc/move_bill_quantities'){
+  const p=req.postDataJSON();billRequests.push(p);assert.equal(p.p_reason,'');const current=sessions.find(s=>s.id===p.p_session_id);current.orders.flatMap(o=>o.order_items).filter(i=>p.p_lines.map(line=>line.id).includes(i.id)).forEach(i=>i.bill_no=3);body=3;
  }
  else if(u.pathname==='/rest/v1/rpc/complete_kitchen_order'){
   const p=req.postDataJSON();completeCalls.push(p);sessions.flatMap(s=>s.orders).find(o=>o.id===p.p_order_id).status='done';body=null;

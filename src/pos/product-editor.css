@@ -47,3 +47,26 @@
 .pos-product-select-card.is-out .pos-product-add:disabled{opacity:.35;cursor:not-allowed}
 
 .pos-product-select-card.is-out>.pos-product-hit:disabled{opacity:.75}
+
+.pos-product-editor .pos-product-editor-quantity>.pos-quantity-control,
+.pos-product-select-card .pos-product-inline-quantity .pos-quantity-control {
+ display:flex;align-items:center;justify-content:space-between;gap:0;
+ width:116px;height:auto;padding:0;border:none;background:transparent;overflow:visible;
+}
+.pos-product-editor .pos-product-editor-quantity>.pos-quantity-control {width:184px}
+:is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control output {
+ display:grid;place-items:center;flex:1;font-weight:700;font-variant-numeric:tabular-nums;color:#572c12;
+}
+:is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button {
+ display:grid;place-items:center;min-width:40px;width:40px;height:42px;padding:0;margin:0;
+ border:1px solid #e98b46;border-radius:13px;background:#fff6ec;color:#af4300;
+ touch-action:manipulation;transition:transform 100ms ease;
+}
+.pos-product-editor .pos-product-editor-quantity .pos-quantity-control button {width:50px;height:50px}
+:is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button > svg {
+ display:block;margin:0;padding:0;
+}
+:is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button:disabled {opacity:.4}
+@media(prefers-reduced-motion:no-preference){
+ :is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button:active:not(:disabled){transform:scale(.93)}
+}

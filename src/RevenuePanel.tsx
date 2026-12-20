@@ -58,7 +58,7 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
    if(request.signal.aborted)return;
    const [menu,sales]=await Promise.all([loadExcelMenu(request.signal),data?.aggregate?loadDashboardSales(report.from,report.to,request.signal,false,report.generated_at).then(r=>r.rows):Promise.resolve(data?.rows)]);
    if(request.signal.aborted)return;
-   await downloadRevenueWorkbook(report,sales?.filter(s=>matchesSale(s,kind,table)),{menu,exportedAt:new Date().toISOString()});setError('');
+   await downloadRevenueWorkbook(report,sales?.filter(s=>matchesSale(s,kind,table)),{menu,bands,exportedAt:new Date().toISOString()});setError('');
   }catch{if(!request.signal.aborted)setError('Không xuất được Excel. Kiểm tra dữ liệu rồi thử lại.');}
   finally{if(!request.signal.aborted)setExporting(false);}
  }

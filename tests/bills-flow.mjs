@@ -10,6 +10,7 @@ let sessions=[{id:'s1',table_id:1,orders:[order(1,1)]},{id:'s2',table_id:2,order
 let bills=[],attempts=[],lostResponse=true,receiptUnavailable=false,role='chu',stale=false,moves=[],audit=[],applied=new Map(),rejectMove=false;
 sessions[0].orders[0].order_items.push({...menu[0],id:'extra-line',name:'Bún riêu thêm',qty:1,note:'',paid:false,bill_no:1});
 await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{if(await mockLegacyMenuGroups(route))return;
+ if(route.request().url().includes("/rpc/list_drink_tickets"))return route.fulfill({json:[]});
  const req=route.request(),u=new URL(req.url());let body;
  if(u.pathname==='/auth/v1/token')body={access_token:'test-access-token',refresh_token:'test-refresh-token',token_type:'bearer',expires_in:3600,user:{id:'payment-test-user',email:'test@example.com',aud:'authenticated',role:'authenticated'}};
  else if(u.pathname==='/auth/v1/user')body={id:'payment-test-user',email:'test@example.com'};
@@ -19,13 +20,13 @@ await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
  else if(u.pathname==='/rest/v1/table_sessions')body=sessions.filter(s=>!s.closed);
  else if(u.pathname==='/rest/v1/orders')body=sessions.flatMap(s=>s.orders.filter(o=>o.status==='cooking').map(o=>({...o,table_sessions:{table_id:s.table_id,closed_at:s.closed?'2026-10-27':null}})));
  else if(u.pathname==='/rest/v1/audit_log')body=audit.filter(e=>!['table_order','table_update','takeaway_created','takeaway_discarded','menu_update'].includes(e.type));
- else if(u.pathname==='/rest/v1/rpc/move_bill_items'){
+ else if(u.pathname==='/rest/v1/rpc/move_bill_quantities'){
   const p=req.postDataJSON();moves.push(p);
   if(rejectMove){rejectMove=false;return route.fulfill({status:400,json:{code:'P0001',message:'Món hoặc bill đã thay đổi. Đồng bộ và chọn lại.'}});}
   if(!applied.has(p.p_request_id)){
    const s=sessions.find(s=>s.id===p.p_session_id),lines=s.orders.flatMap(o=>o.order_items);
    const target=p.p_to_bill||Math.max(...lines.map(i=>i.bill_no))+1;
-   p.p_item_ids.forEach(id=>{const i=lines.find(i=>i.id===id);assert.equal(i.paid,false);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;});
+   p.p_lines.map(line=>line.id).forEach(id=>{const i=lines.find(i=>i.id===id);assert.equal(i.paid,false);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;});
    applied.set(p.p_request_id,target);audit.push({id:'audit'+audit.length,type:'bill_move',table_no:s.table_id,user_id:'payment-test-user',created_at:new Date().toISOString(),extra:{from_bill:p.p_from_bill,to_bill:target,reason:p.p_reason}});
   }
   if(moves.length===1)return route.fulfill({status:503,json:{message:'Lost split acknowledgement'}});

@@ -12,6 +12,7 @@ try{
  const applied=new Map(),moves=[],payments=[],receipts=[];let lose=true,failSync=false,syncOnNext=false;const transfers=[],transferred=new Map(),targetOrders=[];let targetSession=null,sourceClosed=false,rejectTarget=false;
  await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
   if(await mockLegacyMenuGroups(route))return;
+ if(route.request().url().includes("/rpc/list_drink_tickets"))return route.fulfill({json:[]});
   const req=route.request(),path=new URL(req.url()).pathname;let body;
   if(path==='/auth/v1/token')body={access_token:'mock',refresh_token:'refresh',token_type:'bearer',expires_in:3600,user:{id:'staff',email:'owner@example.test',aud:'authenticated',role:'authenticated'}};
   else if(path==='/auth/v1/user')body={id:'staff',email:'owner@example.test'};
@@ -24,9 +25,9 @@ try{
    const p=req.postDataJSON();transfers.push(p);let result=transferred.get(p.p_request_id);
    if(!result){if(rejectTarget){rejectTarget=false;return route.fulfill({status:400,json:{code:'P0001',message:'Bàn đích đã thay đổi. Đồng bộ và chọn lại bàn đích.'}});}assert.equal(p.p_expected_target_session,targetSession);assert.equal(p.p_from_table,1);assert.equal(p.p_to_table,2);const selected=order.order_items.filter(i=>!i.paid&&!i.cancelled_at&&i.bill_no===p.p_bill_no);assert.deepEqual([...p.p_expected_item_ids].sort(),selected.map(i=>i.id).sort());const nextBill=targetOrders.length+1;targetSession??='target';selected.forEach(i=>i.bill_no=nextBill);order.order_items=order.order_items.filter(i=>!selected.includes(i));targetOrders.push({...order,id:'fragment-'+nextBill,request_id:'fragment-'+nextBill,session_id:targetSession,bill_transfer_origin:'order',table_path:[1,2],order_items:selected});sourceClosed=!order.order_items.some(i=>!i.paid&&!i.cancelled_at);result={table_id:2,session_id:targetSession,bill_no:nextBill,moved_count:selected.length};transferred.set(p.p_request_id,result);}
    if(lose){lose=false;return route.fulfill({status:503,json:{message:'Lost transfer ACK'}});}body=result;
-  }else if(path.endsWith('/move_bill_items')){
+  }else if(path.endsWith('/move_bill_quantities')){
    const p=req.postDataJSON();moves.push(p);let target=applied.get(p.p_request_id);
-   if(target===undefined){target=p.p_to_bill||Math.max(...items.map(i=>i.bill_no))+1;for(const id of p.p_item_ids){const i=items.find(i=>i.id===id);assert.ok(i&&!i.paid&&!i.cancelled_at);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;}applied.set(p.p_request_id,target);if(syncOnNext){syncOnNext=false;failSync=true;}}
+   if(target===undefined){target=p.p_to_bill||Math.max(...items.map(i=>i.bill_no))+1;for(const id of p.p_lines.map(line=>line.id)){const i=items.find(i=>i.id===id);assert.ok(i&&!i.paid&&!i.cancelled_at);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;}applied.set(p.p_request_id,target);if(syncOnNext){syncOnNext=false;failSync=true;}}
    else failSync=false;
    if(lose){lose=false;return route.fulfill({status:503,json:{message:'Lost ACK'}});}body=target;
   }else if(path.endsWith('/pay_bill')){

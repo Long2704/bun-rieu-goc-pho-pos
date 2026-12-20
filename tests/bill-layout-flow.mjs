@@ -11,17 +11,18 @@ try{
  const applied=new Map(),moves=[],payments=[],receipts=[];let lose=true,failSync=false,syncOnNext=false;
  await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
   if(await mockLegacyMenuGroups(route))return;
+ if(route.request().url().includes("/rpc/list_drink_tickets"))return route.fulfill({json:[]});
   const req=route.request(),path=new URL(req.url()).pathname;let body;
   if(path==='/auth/v1/token')body={access_token:'mock',refresh_token:'refresh',token_type:'bearer',expires_in:3600,user:{id:'staff',email:'owner@example.test',aud:'authenticated',role:'authenticated'}};
   else if(path==='/auth/v1/user')body={id:'staff',email:'owner@example.test'};
   else if(path.endsWith('/get_my_access'))body=mockAccess({name:'Chủ quán',role:'chu'});
   else if(path==='/rest/v1/menu_items')body=menu;
   else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1'}];
-  else if(path==='/rest/v1/table_sessions'){if(failSync)return route.fulfill({status:503,json:{message:'Sync failed'}});body=[{id:'session',table_id:1,orders:[order]}];}
+  else if(path==='/rest/v1/table_sessions'){if(failSync)return route.fulfill({status:400,json:{message:'Sync failed'}});body=[{id:'session',table_id:1,orders:[order]}];}
   else if(path==='/rest/v1/orders')body=[{...order,table_sessions:{table_id:1,closed_at:null}}];
-  else if(path.endsWith('/move_bill_items')){
+  else if(path.endsWith('/move_bill_quantities')){
    const p=req.postDataJSON();moves.push(p);let target=applied.get(p.p_request_id);
-   if(target===undefined){target=p.p_to_bill||Math.max(...items.map(i=>i.bill_no))+1;for(const id of p.p_item_ids){const i=items.find(i=>i.id===id);assert.ok(i&&!i.paid&&!i.cancelled_at);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;}applied.set(p.p_request_id,target);if(syncOnNext){syncOnNext=false;failSync=true;}}
+   if(target===undefined){target=p.p_to_bill||Math.max(...items.map(i=>i.bill_no))+1;for(const id of p.p_lines.map(line=>line.id)){const i=items.find(i=>i.id===id);assert.ok(i&&!i.paid&&!i.cancelled_at);assert.equal(i.bill_no,p.p_from_bill);i.bill_no=target;}applied.set(p.p_request_id,target);if(syncOnNext){syncOnNext=false;failSync=true;}}
    else failSync=false;
    if(lose){lose=false;return route.fulfill({status:503,json:{message:'Lost ACK'}});}body=target;
   }else if(path.endsWith('/pay_bill')){

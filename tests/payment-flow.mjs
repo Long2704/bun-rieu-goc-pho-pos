@@ -10,6 +10,7 @@ let sessions=[{id:'s1',table_id:1,orders:[order(1,1)]},{id:'s2',table_id:2,order
 let bills=[],attempts=[],lostResponse=true,receiptUnavailable=false,role='chu',stale=false,receiptReads=0;
 await context.routeWebSocket('**/realtime/v1/websocket**',socket=>socket.close());
  await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{if(await mockLegacyMenuGroups(route))return;
+ if(route.request().url().includes("/rpc/list_drink_tickets"))return route.fulfill({json:[]});
  const req=route.request(),u=new URL(req.url());let body;
  if(u.pathname==='/auth/v1/token')body={access_token:'test-access-token',refresh_token:'test-refresh-token',token_type:'bearer',expires_in:3600,user:{id:'payment-test-user',email:'test@example.com',aud:'authenticated',role:'authenticated'}};
  else if(u.pathname==='/auth/v1/user')body={id:'payment-test-user',email:'test@example.com'};
@@ -46,9 +47,9 @@ async function tableActions(){const control=page.locator('.table-operations');if
 await page.goto(process.env.POS_TEST_URL||'http://localhost:5173');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.com');await page.getByLabel('Mật khẩu',{exact:true}).fill('fake-test-password');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
 await page.getByRole('button',{name:/^Bàn 1 /}).click();await page.getByRole('button',{name:'Thanh toán',exact:true}).click();
 let dialog=page.getByRole('dialog');await dialog.waitFor();
-assert.equal(await dialog.getByLabel('Giảm giá',{exact:true}).count(),0);await dialog.getByLabel('Tiền khách đưa',{exact:true}).fill('50000');
+assert.equal(await dialog.getByLabel('Giảm giá',{exact:true}).count(),0);await dialog.getByLabel(/Tiền khách đưa/).fill('50');
 assert.equal(await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).isEnabled(),true);
-await dialog.getByLabel('Tiền khách đưa',{exact:true}).fill('100000');assert.match(await dialog.innerText(),/39\.000đ/);
+await dialog.getByLabel(/Tiền khách đưa/).fill('100');assert.match(await dialog.innerText(),/39\.000đ/);
 await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).click();
 await dialog.getByRole('button',{name:'Thử lại cùng mã',exact:true}).waitFor();
 await page.reload();await page.getByRole('button',{name:'Thử lại cùng mã',exact:true}).click();
@@ -70,7 +71,7 @@ await page.getByRole('button',{name:/^Bàn 3 /}).click();await page.getByRole('b
 stale=true;await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).click();await dialog.getByText('Danh sách món đã thay đổi.',{exact:false}).waitFor();
 assert.equal(bills.length,2);assert.equal(await dialog.locator('.payment-amount>strong').count(),0);assert.match(await dialog.locator('.payment-amount').innerText(),/Kiểm tra lại đơn/);assert.equal(await page.evaluate(()=>localStorage.getItem('goc-pho-payment-v1:payment-test-user')),null);
 await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
-await management('Hóa đơn gần đây');await page.getByRole('button',{name:/^#1 /}).click();await page.getByRole('heading',{name:'Hóa đơn đã thanh toán',exact:true}).waitFor();
+await management('Hóa đơn gần đây');await page.getByRole('button',{name:/Bàn 1 · Bill 1/}).click();await page.getByRole('heading',{name:'Hóa đơn đã thanh toán',exact:true}).waitFor();
 assert.equal(receiptReads,1);assert.match(await dialog.innerText(),/Không hành/);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
 role='phuc_vu';await page.reload();await page.getByRole('button',{name:/^Bàn 3 /}).click();await page.getByRole('button',{name:'Thanh toán',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Thanh toán',exact:true}).count(),1);

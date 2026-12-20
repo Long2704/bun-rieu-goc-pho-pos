@@ -1,3 +1,4 @@
+import QuickNotes from './pos/QuickNotes';
 import {useRef,useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
 import Toast from './Toast';
@@ -35,6 +36,6 @@ export default function EditSentNote({item,orderId,status,disabled,onBusy,onChan
  return <>{eligible&&<button type="button" className="edit-sent-note-button" disabled={disabled||busy} aria-label={`Sửa ghi chú ${item.name}`} onClick={start}>Sửa ghi chú</button>}
  {message&&<Toast message={message}/>}
  <ConfirmDialog open={open} title={item.category==='do_uong'?'Sửa ghi chú món':'Sửa ghi chú món đã gửi'} danger={false} busy={busy} error={error||(servedDrink&&!attempt?'Nước đã hoàn thành. Không thể sửa ghi chú.':undefined)} confirmLabel={attempt?'Thử lại cùng yêu cầu':'Lưu ghi chú'} cancelLabel="Đóng" confirmDisabled={disabled||conflict||!attempt&&(servedDrink||note.trim()===(snapshot?.note??'').trim())} onConfirm={()=>void save()} onClose={()=>{setOpen(false);if(conflict)void onChanged().catch(()=>{});}} className="edit-sent-note-dialog">
- <p><strong>{item.qty} × {item.name}</strong></p><label>Ghi chú mới<textarea aria-label="Ghi chú món đã gửi" maxLength={500} rows={3} value={note} disabled={busy||!!attempt||conflict||servedDrink} onChange={e=>setNote(e.target.value)}/></label><small>{note.length}/500 ký tự · {item.category==='do_uong'?'Ghi chú được lưu với món, không gửi bếp.':'Cập nhật đúng lượt gọi món này trên phiếu bếp đang làm.'}</small>
+ <p><strong>{item.qty} × {item.name}</strong></p><label>Ghi chú mới<textarea aria-label="Ghi chú món đã gửi" maxLength={500} rows={3} value={note} disabled={busy||!!attempt||conflict||servedDrink} onChange={e=>setNote(e.target.value)}/></label><QuickNotes category={item.category} note={note} disabled={busy||!!attempt||conflict||servedDrink} onChange={setNote}/><small>{note.length}/500 ký tự · {item.category==='do_uong'?'Ghi chú được lưu với món, không gửi bếp.':'Cập nhật đúng lượt gọi món này trên phiếu bếp đang làm.'}</small>
  </ConfirmDialog></>;
 }

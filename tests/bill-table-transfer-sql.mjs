@@ -188,5 +188,26 @@ try {
   await checkDeputyAdmin(db,uid(1),food);
   await checkCatalogDeletion(db,uid(1));
   await checkTableAnnouncement(db,uid(1));
+  await db.exec('reset role');
+  await db.exec(migration('20261119140222_drinks_notifications.sql'));
+  await db.exec(migration('20261221000000_split_bill_quantities.sql'));
+  await db.exec("insert into restaurant_tables(id,name) values(9300,'Test split')");
+  await asUser(1);
+  const splitOrder=await one('select submit_order(9300,gen_random_uuid(),$1::jsonb) id',[JSON.stringify([{menu_item_id:food,qty:4,note:'Ít hành'}])]);
+  const line=await one('select i.*,o.session_id from order_items i join orders o on o.id=i.order_id where o.id=$1',[splitOrder.id]);
+  const movePart=request=>one('select move_bill_quantities($1,$2,1,0,$3::jsonb) target',
+    [line.session_id,request,JSON.stringify([{id:line.id,expected_qty:4,qty:1}])]);
+  const splitRequest=crypto.randomUUID();
+  assert.equal((await movePart(splitRequest)).target,2);
+  assert.equal((await movePart(splitRequest)).target,2);
+  await assert.rejects(movePart(crypto.randomUUID()),/đã thay đổi/);
+  assert.deepEqual((await db.query('select bill_no,qty,note,price from order_items where order_id=$1 order by bill_no',[splitOrder.id])).rows,
+    [3,1].map((qty,index)=>({bill_no:index+1,qty,note:line.note,price:line.price})));
+  const payPart=(ids,no,method)=>one('select pay_bill($1,gen_random_uuid(),$2,$3::uuid[],$4) id',[line.session_id,method,ids,no]);
+  await assert.rejects(payPart([line.id],1,'cash'),/đã thay đổi/);
+  const splitRemaining=await one('select id from order_items where order_id=$1 and bill_no=1',[splitOrder.id]);
+  await payPart([splitRemaining.id],1,'cash');
+  await payPart([line.id],2,'transfer');
+  assert.equal(Number((await one('select sum(total) amount from bills where session_id=$1',[line.session_id])).amount),4*line.price);
   console.log('PASS bill transfer SQL: staff permissions, exact whole-bill snapshot, empty/occupied target and target-session guard, partial kitchen-ticket split without copied items/new-food audit, same status/time/path/position, untouched source bills, close last source bill, request replay, paid protection, kitchen completion, private ledger.');
 } finally {await db.close();}

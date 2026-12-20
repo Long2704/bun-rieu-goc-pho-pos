@@ -72,3 +72,9 @@
 .payment-sheet .payment-cash-input input{min-height:44px;padding-top:8px;padding-bottom:8px}
 .payment-sheet .payment-change{padding-top:8px}
 .payment-sheet .payment-footer{padding-top:10px}
+
+.payment-sheet .cash-options {display:flex;flex-wrap:wrap;gap:6px}
+.payment-sheet .cash-options button {flex:1 0 auto;min-height:44px;padding:6px 10px}
+
+.payment-sheet .payment-cash-input input {width:100%;box-sizing:border-box;padding-right:72px}
+.payment-sheet .payment-cash-input>span {font-size:20px;font-weight:650}

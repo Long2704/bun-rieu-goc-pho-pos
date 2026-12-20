@@ -62,30 +62,33 @@ function styles():string{
  return '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0;[Red](#,##0)"/><numFmt numFmtId="165" formatCode="#,##0&quot; đ&quot;;[Red](#,##0)&quot; đ&quot;;0&quot; đ&quot;"/></numFmts><fonts count="5">'+fonts+'</fonts><fills count="5">'+fills+'</fills><borders count="2"><border/><border><left style="thin"><color rgb="FFDCE5ED"/></left><right style="thin"><color rgb="FFDCE5ED"/></right><top style="thin"><color rgb="FFDCE5ED"/></top><bottom style="thin"><color rgb="FFDCE5ED"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+formats.length+'">'+formats.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 export type ExcelMenuItem={id:string;name:string;price:number;category:string;sort:number;is_active:boolean};
-export type ExcelReportOptions={menu:readonly ExcelMenuItem[];exportedAt?:string};
+export type ExcelReportOptions={bands?:readonly {start:string;end:string}[];menu:readonly ExcelMenuItem[];exportedAt?:string};
 const normalizedName=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:ExcelReportOptions):Sheet{
+ const periods=options.bands?.map(({start,end})=>[start,end])??PERIOD_BANDS;
+ const outside=periods.length;
  const menu=[...options.menu].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id));
  const byName=new Map<string,ExcelMenuItem>();
  for(const m of menu){const key=normalizedName(m.name);if(byName.has(key))throw Error('Tên món trong menu bị trùng. Kiểm tra trước khi xuất.');byName.set(key,m);}
  type Row={name:string;price:number;main:boolean;counts:number[];fallback:boolean};
  const rows=new Map<string,Row>();
- for(const m of menu)if(m.is_active)rows.set(normalizedName(m.name),{name:m.name,price:m.price,main:m.category==='bun',counts:Array(8).fill(0),fallback:false});
- const main=Array(8).fill(0) as number[],invoices=Array(8).fill(0) as number[],gift=Array(8).fill(0) as number[],takeaway=Array(8).fill(0) as number[];
+ for(const m of menu)if(m.is_active)rows.set(normalizedName(m.name),{name:m.name,price:m.price,main:m.category==='bun',counts:Array(outside+1).fill(0),fallback:false});
+ const main=Array(outside+1).fill(0) as number[],invoices=Array(outside+1).fill(0) as number[],gift=Array(outside+1).fill(0) as number[],takeaway=Array(outside+1).fill(0) as number[];
  for(const sale of current){
-  const time=localTime(sale.paid_at).slice(11,16),b=PERIOD_BANDS.findIndex(([a,z])=>time>=a&&time<z),band=b<0?7:b;invoices[band]++;
+  const time=localTime(sale.paid_at).slice(11,16),b=periods.findIndex(([a,z])=>time>=a&&time<z),band=b<0?outside:b;invoices[band]++;
   for(const item of sale.bill_items){
    const key=normalizedName(item.name),m=byName.get(key),rowKey=m?key:JSON.stringify([key,item.price]);
-   const row=rows.get(rowKey)??{name:m?.name??item.name,price:m?.price??item.price,main:(m?.category??item.category)==='bun',counts:Array(8).fill(0),fallback:!m};
+   const row=rows.get(rowKey)??{name:m?.name??item.name,price:m?.price??item.price,main:(m?.category??item.category)==='bun',counts:Array(outside+1).fill(0),fallback:!m};
    row.counts[band]+=item.qty;rows.set(rowKey,row);
-   const isMain=(m?.category??item.category)==='bun';
+   const isMain=(item.category??m?.category)==='bun';
    if(isMain || key==='rieu them' || key==='rieu cua') main[band]+=item.qty;
    if(isMain && (item.is_takeaway??isTakeaway(saleName(sale)))) takeaway[band]+=item.qty;
    if(key===normalizedName('Chả ốc (Tặng)'))gift[band]+=item.qty;
   }
  }
- // Keep the seven requested columns. Expose an extra column only when actual data falls outside them.
- const indices=[0,1,2,3,4,5,6,...(invoices[7]>0?[7]:[])],labels=indices.map(i=>BAND_LABELS[i]);
+ const indices=periods.map((_,index)=>index);
+ if(invoices[outside]) indices.push(outside);
+ const labels=indices.map(i=>i===outside?'Ngoài khung':periods[i].join('–'));
  const values=[...rows.values()].map(r=>[r.name+(r.fallback?' †':''),...indices.map(i=>r.counts[i]),sum(r.counts),r.price,sum(r.counts)*r.price]);
  const amount=sum([...rows.values()].map(r=>sum(r.counts)*r.price)),last=labels.length+3;
  const sheet=tableSheet('Bán hàng theo giờ',selectedPeriod(report),report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
