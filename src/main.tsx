@@ -23,7 +23,7 @@ import {kitchenFulfillmentTitle} from './item-fulfillment';
 import {catalogDue,liveReadDue,LIVE_SYNC_MS} from './sync-policy';
 import {mergeRealtimeDelta} from './realtime-delta';
 import type {LiveSnapshot} from './realtime-delta';
-import {readRetryMs,emptyRealtimeStatus,startRealtimeSync,isSessionId} from './realtime-sync';
+import {readWaitMs,emptyRealtimeStatus,startRealtimeSync,isSessionId} from './realtime-sync';
 import type {SyncKind} from './realtime-sync';
 import TableLinkPanel from './TableLinkPanel';
 import {projectLinkedSessions,uniqueSessions} from './linked-tables';
@@ -293,9 +293,7 @@ function App(){
   if(navigator.onLine && document.visibilityState==='visible')void refresh();
   const timer=setInterval(()=>{
    if(!navigator.onLine||document.visibilityState!=='visible')return;
-   const {count,at}=failedRead.current;
-   const elapsed=Date.now()-at;
-   if(count && elapsed>=0 && elapsed<readRetryMs(count))return;
+   if(readWaitMs(failedRead.current)>0)return;
    if(liveReadDue(realtimeReady.current,lastRefreshOk.current,liveSync.current))void refresh();
   },LIVE_SYNC_MS);
   return()=>{clearInterval(timer);};
@@ -340,7 +338,7 @@ function App(){
  useEffect(()=>{
   setRealtimeStatus(emptyRealtimeStatus());
   if(!supabase||!realtimeUser)return;
-  return startRealtimeSync(supabase,realtimeImages,{invalidate:(kinds,ids)=>invalidateRealtime.current(kinds,ids),status:setRealtimeStatus});
+  return startRealtimeSync(supabase,realtimeImages,{readWait:()=>readWaitMs(failedRead.current),invalidate:(kinds,ids)=>invalidateRealtime.current(kinds,ids),status:setRealtimeStatus});
  },[realtimeUser,realtimeImages,reload]);
  async function login(e:React.FormEvent){
   e.preventDefault();if(!supabase)return;setBusy(true);setError('');

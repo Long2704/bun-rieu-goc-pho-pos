@@ -10,7 +10,7 @@ try{
  sales.push({...sales[0],id:'previous',paid_at:before+'T08:00:00+07:00'});
  const groups=[{id:'bun',name:'Món chính',category:'bun',sort:10},{id:'an_them',name:'Món thêm',category:'an_them',sort:20},{id:'do_uong',name:'Đồ uống',category:'do_uong',sort:30}];
  await context.routeWebSocket('**/realtime/v1/websocket**',socket=>socket.onMessage(raw=>{const m=JSON.parse(String(raw));if(['phx_join','heartbeat'].includes(m[3]))socket.send(JSON.stringify([m[0],m[1],m[2],'phx_reply',{status:'ok',response:{}}]));}));
- await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
+ await context.route((process.env.POS_TEST_SUPABASE_URL||'https://uiwzinyckukaqlbznnam.supabase.co')+'/**',async route=>{
   const req=route.request(),u=new URL(req.url()),path=u.pathname;let body;
   if(path==='/auth/v1/token')body={access_token:'mock',refresh_token:'refresh',expires_in:3600,token_type:'bearer',user:{id:'aggregate-owner',email:'test@example.test',aud:'authenticated',role:'authenticated'}};
   else if(path==='/auth/v1/user')body={id:'aggregate-owner'};
@@ -35,7 +35,21 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let downloadCount=0;page.on('download',()=>downloadCount++);page.setDefaultTimeout(12000);await page.clock.setFixedTime(new Date(today+'T23:59:59+07:00'));
  await page.goto(process.env.POS_TEST_URL||'http://localhost:5199');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('mock');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('.table-card').first().waitFor();
  if(await page.locator('.management-menu summary').isVisible())await page.locator('.management-menu summary').click();await page.getByRole('button',{name:'Dashboard',exact:true}).click();
- const firstBand=page.locator('.dash-slot-bars > div').first();await firstBand.getByText('13.566.000đ',{exact:true}).waitFor();await firstBand.getByText('228 phần món chính · 114 hóa đơn',{exact:true}).waitFor();
+ const firstBand=page.locator('.dash-slot-bars > div').first();await firstBand.getByText('228 phần món chính',{exact:true}).waitFor();
+ assert.equal(await firstBand.locator('small').innerText(),'13.566.000đ · 114 hóa đơn');
+ const chart=page.locator('.dash-hours');
+ for(const [label,value] of [['Thực thu','13.566.000đ'],['Hóa đơn','114 hóa đơn'],['Món chính','228 phần món chính']]){
+  await chart.getByRole('button',{name:label}).click();
+  assert.equal(await firstBand.locator('strong').innerText(),value);
+ }
+ await page.waitForTimeout(450);
+ assert.equal(requests,1);assert.equal(rawReads,0);
+ if(process.env.CHART_SHOT){
+  await page.setViewportSize({width:390,height:844});
+  await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  await chart.screenshot({path:process.env.CHART_SHOT,animations:'disabled'});
+  await page.setViewportSize({width:1440,height:1000});
+ }
  const dash=page.getByRole('region',{name:'Dashboard kinh doanh'}),kpi=()=>dash.locator('.dash-kpis>div').filter({has:page.getByText('Số hóa đơn',{exact:true})}).locator('dd');await kpi().waitFor();assert.equal(await kpi().innerText(),'601');assert.equal(requests,1);assert.equal(rawReads,0,'view never downloads invoice rows');
  const initial=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await dash.getByRole('button',{name:'Ăn tại bàn',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'300');assert.equal(requests,initial+1,'burst emits only final filter');assert.equal(rawReads,0);
  const explicit=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Xem Dashboard',exact:true}).click();await kpi().waitFor();await page.waitForTimeout(500);assert.equal(requests,explicit+1,'manual submit cancels pending debounce');

@@ -25,3 +25,31 @@ const hiddenChannels=[],hiddenBatches=[];const stopHidden=startRealtimeSync({...
 hiddenChannels[0].status('SUBSCRIBED');for(let n=0;n<25;n++)hiddenChannels[0].receive({payload:{version:2,session_id:sid(1)}});await pause(250);assert.equal(hiddenBatches.length,0);
 visible=true;documentEvents.dispatchEvent(new Event('visibilitychange'));await pause(230);assert.equal(hiddenBatches.length,1,'queued events reconcile on visibility return');stopHidden();delete globalThis.document;
 console.log('PASS background Realtime: zero hidden HTTP batches, events preserved, one resume batch and listener cleanup');
+
+const {readWaitMs}=await import('../src/realtime-sync.ts');
+for(const [index,delay] of [5000,10000,20000,30000,60000,60000].entries()){
+ const state={count:index+1,at:100};
+ assert.equal(readWaitMs(state,150),delay-50);
+ assert.equal(readWaitMs(state,100+delay),0);
+ assert.equal(readWaitMs(state,99),0);
+}
+const network=new EventTarget(), retryChannels=[],calls=[];
+globalThis.window=network;
+let failed={count:0,at:0};
+const stopRetry=startRealtimeSync({...client,channel(...args){const c=client.channel(...args);retryChannels.push(c);return c;}},false,{
+ status:()=>{},readWait:()=>readWaitMs(failed),
+ invalidate:async kinds=>{
+  calls.push([...kinds].sort());
+  if(calls.length===1){failed={count:1,at:Date.now()};return false;}
+  return true;
+ }
+});
+retryChannels[0].receive();await pause(250);
+for(let n=0;n<50;n++){
+ retryChannels[0].status('SUBSCRIBED');
+ network.dispatchEvent(new Event('online'));
+}
+await pause(350);assert.equal(calls.length,1);
+await pause(4900);assert.deepEqual(calls,[['orders'],['catalog','orders']]);
+stopRetry();delete globalThis.window;
+console.log('PASS 50 reconnects after failed read: one merged recovery, no early retry.');

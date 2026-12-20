@@ -20,3 +20,34 @@ export function PaymentChart({cash,transfer}:{cash:number;transfer:number}){
  const total=cash+transfer,pct=total?cash/total*100:0;
  return <><div className="dash-donut" style={{background:total?`conic-gradient(#ff800b ${pct}%, #299780 ${pct}% 100%)`:'#f0e7dd'}} role="img" aria-label={`Tiền mặt ${money(cash)}, chuyển khoản ${money(transfer)}`}><div><span>Thực thu</span><strong>{short(total)}</strong></div></div><div className="dash-payment-rows">{[['Tiền mặt',cash,'#ff800b'],['Chuyển khoản',transfer,'#299780']].map(([name,value,color])=><div key={name}><i style={{background:String(color)}}/><span>{name}<strong>{money(Number(value))}</strong></span><b>{total?(Number(value)/total*100).toFixed(1):'0'}%</b></div>)}</div></>;
 }
+
+const metrics = {mainQty:'Món chính', total:'Thực thu', invoices:'Hóa đơn'} as const;
+type Metric = keyof typeof metrics;
+type Slot = {name:string} & Record<Metric,number>;
+
+export function SlotChart({slots}:{slots:Slot[]}) {
+ const [metric,setMetric] = useState<Metric>('mainQty');
+ const max = Math.max(0,...slots.map(slot=>slot[metric]));
+ return <article className="dash-card dash-hours">
+  <p className="dash-eyebrow">NHỊP BÁN HÀNG</p>
+  <h3>Bán hàng theo khung giờ</h3>
+  <div className="hour-switch" role="group" aria-label="So sánh khung giờ theo">
+   {(Object.keys(metrics) as Metric[]).map(key=>
+    <button type="button" key={key} aria-pressed={metric===key} onClick={()=>setMetric(key)}>{metrics[key]}</button>)}
+  </div>
+  <div className="dash-slot-bars">
+   {slots.map(slot=>{
+    const best = max>0 && slot[metric]===max;
+    const qty = slot.mainQty+' phần món chính', count = slot.invoices+' hóa đơn', amount = money(slot.total);
+    const [primary,secondary] = metric==='total' ? [amount,qty+' · '+count] :
+     metric==='invoices' ? [count,amount+' · '+qty] : [qty,amount+' · '+count];
+    return <div key={slot.name} className={best?'hour-best':''}>
+     <div><span>{slot.name}{best&&<em>Cao nhất</em>}</span><strong>{primary}</strong></div>
+     <div className="dash-bar" aria-hidden="true"><i style={{width:(max?slot[metric]/max*100:0)+'%'}}/></div>
+     <small>{secondary}</small>
+    </div>;
+   })}
+  </div>
+  <p className="dash-footnote">Mỗi khung tính từ giờ bắt đầu đến trước giờ kết thúc.</p>
+ </article>;
+}
