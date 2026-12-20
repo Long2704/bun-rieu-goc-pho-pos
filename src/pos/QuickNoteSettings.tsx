@@ -27,7 +27,7 @@ export default function QuickNoteSettings({value,onSaved}:{value:Presets;onSaved
   try{
    const {data,error}=await supabase.rpc('save_quick_notes',{p_food:food,p_drinks:drinks,p_revision:draft.revision});
    if(error||!data){
-    setMessage(error?.code==='40001'?'Có thay đổi từ máy khác. Bấm Đồng bộ rồi chọn Bỏ chỉnh sửa để xem bản mới.':'Chưa lưu được. Kiểm tra kết nối và quyền Admin.');
+    setMessage(error && ['PT409','40001'].includes(error.code)?'Có thay đổi từ máy khác. Bấm Đồng bộ rồi chọn Bỏ chỉnh sửa để xem bản mới.':'Chưa lưu được. Kiểm tra kết nối và quyền Admin.');
     return;
    }
    onSaved(data);setDraft(undefined);setMessage('Đã lưu ghi chú nhanh.');

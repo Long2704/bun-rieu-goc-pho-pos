@@ -211,10 +211,14 @@ try {
   assert.equal(Number((await one('select sum(total) amount from bills where session_id=$1',[line.session_id])).amount),4*line.price);
   await db.exec('reset role');
   await db.exec(migration('20261222000000_quick_notes.sql'));
+  await db.exec(migration('20261222000100_nonretryable_revision_conflicts.sql'));
   const saveNotes=()=>one("select save_quick_notes(array['Không rau'],array['Đá riêng'],0) saved");
   await asUser(1);
   assert.equal((await saveNotes()).saved.revision,1);
-  await assert.rejects(saveNotes(),/đã thay đổi/);
+  await assert.rejects(saveNotes(),{code:'PT409'});
+  const beforeNotice=await one("select get_my_access()->'table_announcement' notice");
+  await assert.rejects(one("select save_pos_announcement('Stale',true,0)"),{code:'PT409'});
+  assert.deepEqual(await one("select get_my_access()->'table_announcement' notice"),beforeNotice);
   await assert.rejects(one("select save_quick_notes(array['A','a'],array[]::text[],1)"),/không hợp lệ/);
   await db.exec("reset role; select set_config('request.jwt.claim.sub',(select id::text from profiles where username='notice_phuc_vu'),false); set role authenticated");
   assert.deepEqual((await one("select get_my_access()->'quick_notes' result")).result.food,['Không rau']);

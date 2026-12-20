@@ -69,7 +69,7 @@ export default function TableAnnouncement({value, canManage, online, visible}: {
         p_expected_revision: draft.revision,
       });
       if (result.error) {
-        setError(result.error.code === '40001'
+        setError(['PT409','40001'].includes(result.error.code)
           ? 'Thông báo đã thay đổi trên thiết bị khác. Đóng và mở lại để xem nội dung mới.'
           : result.error.code === '42501'
             ? 'Tài khoản không còn quyền quản lý thông báo.'

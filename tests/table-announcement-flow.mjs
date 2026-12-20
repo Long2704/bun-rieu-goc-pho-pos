@@ -31,7 +31,7 @@ async function openTableMap(role) {
       const {p_message, p_enabled, p_expected_revision} = request.postDataJSON();
       writes.push({role, p_message, p_enabled, p_expected_revision});
       if (p_expected_revision !== announcement.revision) {
-        return route.fulfill({status: 409, json: {code: '40001', message: 'Stale revision'}});
+        return route.fulfill({status: 409, json: {code: 'PT409', message: 'Stale revision'}});
       }
       announcement = {message: p_message, enabled: p_enabled, revision: announcement.revision + 1};
       json = announcement;
