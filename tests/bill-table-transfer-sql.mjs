@@ -209,5 +209,15 @@ try {
   await payPart([splitRemaining.id],1,'cash');
   await payPart([line.id],2,'transfer');
   assert.equal(Number((await one('select sum(total) amount from bills where session_id=$1',[line.session_id])).amount),4*line.price);
+  await db.exec('reset role');
+  await db.exec(migration('20261222000000_quick_notes.sql'));
+  const saveNotes=()=>one("select save_quick_notes(array['Không rau'],array['Đá riêng'],0) saved");
+  await asUser(1);
+  assert.equal((await saveNotes()).saved.revision,1);
+  await assert.rejects(saveNotes(),/đã thay đổi/);
+  await assert.rejects(one("select save_quick_notes(array['A','a'],array[]::text[],1)"),/không hợp lệ/);
+  await db.exec("reset role; select set_config('request.jwt.claim.sub',(select id::text from profiles where username='notice_phuc_vu'),false); set role authenticated");
+  assert.deepEqual((await one("select get_my_access()->'quick_notes' result")).result.food,['Không rau']);
+  await assert.rejects(saveNotes(),/Cần quyền Admin/);
   console.log('PASS bill transfer SQL: staff permissions, exact whole-bill snapshot, empty/occupied target and target-session guard, partial kitchen-ticket split without copied items/new-food audit, same status/time/path/position, untouched source bills, close last source bill, request replay, paid protection, kitchen completion, private ledger.');
 } finally {await db.close();}

@@ -1,3 +1,4 @@
+import useScrollMemory from '../useScrollMemory';
 import PosIcon from '../PosIcon';
 import useCartMotion from './useCartMotion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -66,6 +67,7 @@ export default function ServiceWorkspace(p: Props) {
     const {fly,clear:clearMotion}=useCartMotion(cartTarget,`${p.table.id}:${p.mode}`);
     const categories=p.groups?[{id:'all',name:'Tất cả'},...p.groups]:defaultCategories;
     const [category, setCategory] = useState('all'), [query, setQuery] = useState(''), [search, setSearch] = useState(false), [removing, setRemoving] = useState<string | null>(null), [clearing, setClearing] = useState(false), [more, setMore] = useState(false);
+    useScrollMemory('.pos-menu-pane',p.mode==='menu',category,query);
     const key = `goc-pho-table-info:${p.userId}:${p.table.id}`;
     const [info, setInfo] = useState<TableContext>(() => { try {
         const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -103,7 +105,7 @@ export default function ServiceWorkspace(p: Props) {
         return;
     } p.onChange(id, delta); },[p.disabled,p.onChange,clearMotion]);
     function toOrder() { if(p.disabled)return;setMore(false);if(p.saveSelections&&count>0){p.onMode('order');p.onSaveSelection?.(info.note);return;}p.onMode('order'); }
-    function addMore(){if(p.disabled)return;setCategory('all');setQuery('');setSearch(false);if(p.saveSelections&&count>0){p.onSaveSelection?.(info.note,'menu');return;}p.onMode('menu');}
+    function addMore(){if(p.disabled)return;if(p.saveSelections&&count>0){p.onSaveSelection?.(info.note,'menu');return;}p.onMode('menu');}
     function closeOrder(){
         if(p.disabled||p.retry)return;
         if(needsNotice&&!knownRequest){setMore(false);setExiting(true);}

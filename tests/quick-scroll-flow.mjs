@@ -1,0 +1,68 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mockAccess,mockLegacyMenuGroups} from './support/access.mjs';
+const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ page.setDefaultTimeout(6000);
+ let presets={food:['Không hành','Ít bún'],drinks:['Ít đá','Không đường'],revision:0};
+ const menu=Array.from({length:40},(_,i)=>({id:'food'+i,name:'Bún '+(i+1),price:58000,category:'bun',is_out:false}));
+ await page.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
+  if(await mockLegacyMenuGroups(route))return;
+  const req=route.request(),path=new URL(req.url()).pathname;
+  let json=[];
+  if(path==='/auth/v1/token')json={access_token:'mock',refresh_token:'refresh',token_type:'bearer',expires_in:3600,user:{id:'staff',email:'owner@example.test',aud:'authenticated',role:'authenticated'}};
+  if(path.endsWith('/get_my_access'))json={...mockAccess({name:'Admin',role:'chu'}),quick_notes:presets};
+  if(path.endsWith('/save_quick_notes')){
+   const body=req.postDataJSON();
+   assert.equal(body.p_revision,presets.revision);
+   json=presets={food:body.p_food,drinks:body.p_drinks,revision:1};
+  }
+  if(path.endsWith('/menu_items')||path.endsWith('/list_menu_management'))json=menu;
+  if(path.endsWith('/restaurant_tables'))json=Array.from({length:50},(_,i)=>({id:i+1,name:'Bàn '+(i+1)}));
+  await route.fulfill({json});
+ });
+ await page.goto(process.env.POS_TEST_URL??'http://127.0.0.1:5199');
+ await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.test');
+ await page.getByLabel('Mật khẩu',{exact:true}).fill('mock');
+ const click=name=>page.getByRole('button',{name,exact:true}).first().click();
+ await click('Đăng nhập');
+ const table=page.locator('[data-table-id="39"]').first();
+ await table.waitFor();
+ await table.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await page.waitForTimeout(350);
+ const top=(await table.boundingBox()).y;
+ await table.click();
+ await page.locator('.pos-back').click();
+ await table.waitFor();
+ await page.waitForTimeout(400);
+ console.log('position',top,(await table.boundingBox()).y);
+ assert.ok(Math.abs(top-(await table.boundingBox()).y)<3);
+ await page.locator('.management-menu summary').click();
+ await click('Quản lý thực đơn');
+ await page.locator('.preset-settings summary').click();
+ await page.locator('.preset-settings textarea').first().fill('Không hành\nÍt bún\nKhông rau');
+ await page.locator('.preset-settings').evaluate(el=>el.scrollIntoView({block:'center'}));
+ await page.waitForTimeout(350);
+ if(process.env.POS_SCREENSHOT_DIR)await page.screenshot({path:process.env.POS_SCREENSHOT_DIR+'/ghi-chu-admin.png'});
+ await click('Lưu ghi chú nhanh');
+ await page.getByText('Đã lưu ghi chú nhanh.').waitFor();
+ await click('Phục vụ');
+ await table.click();
+ await click('Chọn Bún 1');
+ await click('Chỉnh sửa Bún 1');
+ await click('Không rau');
+ assert.equal(await page.locator('dialog[open] textarea').inputValue(),'Không rau');
+ await click('Đóng chỉnh món');
+ const row=page.locator('[data-product-id="food30"]').first();
+ await row.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await page.waitForTimeout(350);
+ const menuTop=(await row.boundingBox()).y;
+ await page.locator('.pos-menu-view-order').click();
+ await click('Thêm món');
+ await row.waitFor();
+ await page.waitForTimeout(400);
+ console.log('menu position',menuTop,(await row.boundingBox()).y);
+ assert.ok(Math.abs(menuTop-(await row.boundingBox()).y)<3);
+ console.log('PASS');
+}finally{await browser.close()}

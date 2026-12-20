@@ -1,7 +1,5 @@
-import './quick-notes.css';
-
-const food = ['Không hành', 'Không cay', 'Ít bún', 'Nhiều bún', 'Không huyết', 'Nước riêng'];
-const drinks = ['Ít đá', 'Không đá', 'Đá riêng', 'Ít đường', 'Không đường'];
+import {useContext} from 'react';
+import {PresetContext} from './QuickNoteSettings';
 const exclusive = [['Ít bún','Nhiều bún'], ['Ít đá','Không đá','Đá riêng'], ['Ít đường','Không đường']];
 
 type Props = {
@@ -12,7 +10,9 @@ type Props = {
 };
 
 export default function QuickNotes({category,note,disabled,onChange}: Props) {
+ const {food,drinks}=useContext(PresetContext);
  const choices = category==='do_uong' ? drinks : food;
+ if(!choices.length)return null;
  const parts = note.split(',');
  const matches = (part:string, label:string) => part.trim().toLowerCase()===label.toLowerCase();
  return <div className="quick-notes" role="group" aria-label="Ghi chú nhanh">
