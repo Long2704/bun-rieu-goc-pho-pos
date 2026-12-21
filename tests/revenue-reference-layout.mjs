@@ -15,3 +15,18 @@ writeFileSync('/tmp/revenue-reference-empty.xlsx',revenueWorkbook(aggregateSales
 console.log('PASS reference Excel fixtures: current menu prices/groups, all menu items, main-only/takeaway bowls, exact gift, outside/empty reports and immutable Dashboard snapshot.');
 
 const timed={...report,from:'2026-11-09T08:30:15',to:'2026-11-09T19:00:00'};const timedReport=aggregateSales(sales,timed.from,timed.to,defaultBands,'Khung chọn',report.generated_at);writeFileSync('/tmp/revenue-reference-selected-time.xlsx',revenueWorkbook(timedReport,sales,{menu,exportedAt:'2026-11-10T18:00:00Z'}).bytes);
+
+const dated=(i,stamp)=>({...sales[i],paid_at:stamp});
+const multi=[
+ dated(0,'2026-12-19T23:00:00Z'), // 06:00 on Dec 20 in Vietnam
+ dated(1,'2026-12-20T16:59:59Z'),
+ dated(2,'2026-12-20T17:00:00Z'), // midnight on Dec 21
+ dated(3,'2026-12-21T12:00:00Z')
+];
+function writeRange(path,from,to){
+ const range=aggregateSales(multi,from,to,defaultBands,'Mẫu','2026-12-23T00:00:00Z');
+ writeFileSync(path,revenueWorkbook(range,multi,{menu}).bytes);
+}
+writeRange('/workspace/artifacts/Bao-cao-mau-20-21.xlsx','2026-12-20T00:00:00','2026-12-21T23:59:59');
+writeRange('/tmp/revenue-days.xlsx','2026-12-20T06:00:01','2026-12-22T12:00:00');
+writeRange('/tmp/revenue-partial.xlsx','2026-12-20T06:00:01','2026-12-21T00:00:00');

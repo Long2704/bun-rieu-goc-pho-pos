@@ -31,3 +31,20 @@ assert e['K2'].value==0 and s['B2'].value==2
 print('PASS independent reference XLSX: compact header and no filter, all menu rows, 7 slots, main-only blue totals, exact gift, takeaway bowls, bill counts, menu price math and historical reconciliation, outside/empty.')
 
 t=load_workbook('/tmp/revenue-reference-selected-time.xlsx');assert t.sheetnames==['Bán hàng theo giờ'];check_layout(t.active)
+
+def check_days(path, counts):
+    book=load_workbook(path)
+    assert book.sheetnames==['Tổng']+[f'{d}-12-2026' for d in range(20,20+len(counts))]
+    tables=[]
+    for sheet, count in zip(book,[sum(counts),*counts]):
+        check_layout(sheet)
+        data={r[0]:r for r in sheet.values}
+        assert (data['Số lượng bill'][-3] or 0)==count
+        tables.append(data)
+    for key, col in [('TỔNG MÓN CHÍNH',-3),('TỔNG MÓN CHÍNH',-1),('Mang về (tô)',-3),
+                     ('Tiền món theo hóa đơn',-1),('Chênh lệch giá menu / hóa đơn',-1)]:
+        assert tables[0][key][col]==sum(t[key][col] or 0 for t in tables[1:])
+check_days('/workspace/artifacts/Bao-cao-mau-20-21.xlsx',[2,2])
+check_days('/tmp/revenue-days.xlsx',[1,2,0])
+check_days('/tmp/revenue-partial.xlsx',[1,1])
+print('PASS daily sheets, empty dates, Vietnam midnight, selected seconds and reconciliation.')

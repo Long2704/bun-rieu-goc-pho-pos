@@ -68,7 +68,7 @@ function styles():string{
 export type ExcelMenuItem={id:string;name:string;price:number;category:string;sort:number;is_active:boolean};
 export type ExcelReportOptions={bands?:readonly {start:string;end:string}[];menu:readonly ExcelMenuItem[];exportedAt?:string};
 const normalizedName=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:ExcelReportOptions):Sheet{
+function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:ExcelReportOptions,name='Bán hàng theo giờ'):Sheet{
  const periods=options.bands?.map(({start,end})=>[start,end])??PERIOD_BANDS;
  const outside=periods.length;
  const menu=[...options.menu].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id));
@@ -95,7 +95,7 @@ function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:Ex
  const labels=indices.map(i=>i===outside?'Ngoài khung':periods[i].join('–'));
  const values=[...rows.values()].map(r=>[r.name+(r.fallback?' †':''),...indices.map(i=>r.counts[i]),sum(r.counts),r.price,sum(r.counts)*r.price]);
  const amount=sum([...rows.values()].map(r=>sum(r.counts)*r.price)),last=labels.length+3;
- const sheet=tableSheet('Bán hàng theo giờ',null,report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
+ const sheet=tableSheet(name,null,report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
  const summary=(label:string,counts:number[])=>[cell(label,9),...indices.map(i=>number(counts[i])),number(sum(counts)),cell(''),cell('')];
  sheet.rows.push(summary('Số lượng bill',invoices),summary('Chả ốc (Tặng)',gift),summary('Mang về (tô)',takeaway));
  sheet.rows.push([], [cell('Tiền món theo hóa đơn',9),...Array(last-1).fill(cell('')),money(report.gross)], [cell('Chênh lệch giá menu / hóa đơn',9),...Array(last-1).fill(cell('')),money(amount-report.gross)]);
@@ -123,7 +123,25 @@ export function revenueWorkbook(report:RevenueReport,sales?:readonly Sale[],opti
  const detail=sales?exportDetail(report,sales):null;
  if(!detail)throw Error('Thiếu dữ liệu hóa đơn chi tiết để lập bảng bán hàng theo giờ');
  const sheets:Sheet[]=[];
- if(detail){
+ if(options){
+  if(report.days.length===1){
+   sheets.push(referenceMatrix(report,detail.current,options));
+  }else{
+   sheets.push(referenceMatrix(report,detail.current,options,'Tổng'));
+   // Use the already filtered payment window, including partial first and last days.
+   const byDay=new Map<string,Sale[]>(report.days.map(({day})=>[day,[]]));
+   for(const sale of detail.current){
+    const bucket=byDay.get(localTime(sale.paid_at).slice(0,10));
+    if(!bucket)throw Error('Ngày thanh toán nằm ngoài báo cáo');
+    bucket.push(sale);
+   }
+   for(const {day,gross,invoices} of report.days){
+    const daily=byDay.get(day)!;
+    if(daily.length!==invoices||sum(daily.map(s=>s.gross))!==gross)throw Error('Hóa đơn không khớp ngày '+day);
+    sheets.push(referenceMatrix({...report,gross},daily,options,vnDay(day).replaceAll('/','-')));
+   }
+  }
+ }else{
   const headers=['Tên món',...BAND_LABELS,'Tổng số phần','Đơn giá','Tiền món'];
   const values=detail.products.map(p=>[p.name,...p.qty,sum(p.qty),p.price,p.gross]);
   const quantities=BAND_LABELS.map((_,i)=>sum(detail.products.map(p=>p.qty[i])));
@@ -133,7 +151,7 @@ export function revenueWorkbook(report:RevenueReport,sales?:readonly Sale[],opti
   const summary=(label:string,values:number[])=>[cell(label,9),...values.map(number),number(sum(values)),cell(''),cell('')];
   matrix.rows.push(summary('Số lượng bill',detail.invoices),summary('Số phần mang về¹',detail.takeaway),summary('Số phần giá 0đ²',detail.free),[],[cell('¹ Tất cả món thuộc hóa đơn mang về; không suy đoán đơn vị tô/phần chính.',5)],[cell('² Không đồng nghĩa tất cả món được tặng: chỉ đếm dòng có đơn giá bằng 0đ.',5)],[cell('Các cột giờ tính từ giờ đầu đến trước giờ cuối. Món bán ngoài 06:00–22:00 vẫn được cộng đủ.',5)],[cell('Khăn lạnh / nước uống cũng nằm trong tổng; không cộng thêm lần thứ hai.',5)]);
   matrix.merges?.push(...[3,2,1,0].map(offset=>{const r=matrix.rows.length-offset;return `A${r}:L${r}`;}));
-  if(options)sheets.unshift(referenceMatrix(report,detail.current,options));else sheets.push(matrix);
+  sheets.push(matrix);
 
  }
  const prefix='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
