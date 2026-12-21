@@ -35,3 +35,13 @@
 .report-ops .ops-value{font-size:23px;margin-top:14px}
 .report-ops .dash-table{overflow-x:auto}
 .report-ops summary{cursor:pointer;padding:12px 0;font-weight:650}
+
+.dashboard details.dash-tables{padding-block:0}
+.dashboard .dash-tables>summary{display:flex;align-items:center;gap:10px;min-height:54px;list-style:none}
+.dash-tables>summary::-webkit-details-marker{display:none}
+.dash-tables>summary strong{font-size:16px;line-height:1.3;margin-right:auto}
+.dash-tables>summary span{color:#89502b;font-weight:500}
+.dash-tables>summary::after{content:"";width:7px;height:7px;flex:none;border:solid #a8490a;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px}
+.dash-tables[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+.dashboard details.dash-tables[open]{padding-bottom:14px}
+.dash-tables .dash-table :is(th,td){padding-block:8px}
