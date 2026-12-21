@@ -2,9 +2,10 @@ import type {Order} from './order-model';
 import useVisibleClock from './useVisibleClock';
 import './table-progress.css';
 
-function WaitFlag({start}:{start:number}){
+const waitMinutes={kitchen:10,drinks:5};
+function WaitFlag({deadline}:{deadline:number}){
  const now=useVisibleClock();
- return now-start>=600000?<span className="wait-flag">Chờ lâu</span>:null;
+ return now>=deadline?<span className="wait-flag">Chờ lâu</span>:null;
 }
 function Station({label,pending}:{label:string;pending:boolean}){
  return <span className={pending?'preparing':'served'} aria-label={label+(pending?' đang làm':' đã xong')}>
@@ -12,7 +13,7 @@ function Station({label,pending}:{label:string;pending:boolean}){
  </span>;
 }
 export function TableProgress({orders,other,drinkCount}:{orders:Order[];other:ReadonlySet<string>;drinkCount?:number}){
- let food=false,water=false,kitchenPending=false,waterPending=false,first=Infinity;
+ let food=false,water=false,kitchenPending=false,waterPending=false,deadline=Infinity;
  for(const order of orders){
   if(order.is_draft)continue;
   for(const item of order.order_items){
@@ -30,7 +31,8 @@ export function TableProgress({orders,other,drinkCount}:{orders:Order[];other:Re
    }
    if(pending){
     const created=Date.parse(order.created_at);
-    if(Number.isFinite(created))first=Math.min(first,created);
+    const minutes=item.category==='do_uong'?waitMinutes.drinks:waitMinutes.kitchen;
+    if(Number.isFinite(created))deadline=Math.min(deadline,created+minutes*60_000);
    }
   }
  }
@@ -40,6 +42,6 @@ export function TableProgress({orders,other,drinkCount}:{orders:Order[];other:Re
    {food&&<Station label="Bếp" pending={kitchenPending}/>}
    {water&&<Station label="Nước" pending={waterPending}/>}
   </span>
-  {Number.isFinite(first)&&<WaitFlag start={first}/>}
+  {Number.isFinite(deadline)&&<WaitFlag deadline={deadline}/>}
  </>;
 }

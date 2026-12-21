@@ -53,6 +53,10 @@ try{
  assert.equal(await card(2).locator('.preparing').innerText().then(s=>s.trim().endsWith('Nước')),true);
  assert.equal(await card(4).locator('.served').count(),2);
  assert.equal(await card(5).locator('.notice-pending').count(),1);
+ assert.equal(await card(2).locator('.wait-flag').count(),0); // Water pending for 4:03
+ assert.equal(await card(4).locator('.wait-flag').count(),0); // Completed water
+ assert.equal(await card(8).locator('.wait-flag').count(),1); // Both pending for 6:15
+ assert.equal(await card(12).locator('.wait-flag').count(),0); // Kitchen only
  assert.equal(await card(6).locator('.wait-flag').count(),0);
  for(const width of [390,1440,390]){
  await page.setViewportSize({width,height:width===390?844:960});
@@ -63,4 +67,12 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:'/workspace/artifacts/phase8-'+width+'-'+await size.inputValue()+'.png'});
  }
+ // The second ticket started at 07:15:31 UTC. Only its drinks are pending.
+ await page.clock.setFixedTime(new Date('2026-11-12T07:20:30Z'));
+ await page.waitForFunction(()=>document.querySelector('[data-table-id="2"] time')?.textContent==='00:04:59');
+ assert.equal(await card(2).locator('.wait-flag').count(),0);
+ await page.clock.setFixedTime(new Date('2026-11-12T07:20:31Z'));
+ await card(2).locator('.wait-flag').waitFor();
+ assert.equal(await card(12).locator('.wait-flag').count(),0);
+ console.log('PASS water at 5:00, no early kitchen flag, completed and mixed orders');
 }finally{await browser.close();}
