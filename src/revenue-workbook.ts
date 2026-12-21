@@ -46,7 +46,11 @@ function tableSheet(name:string,title:string|null,report:RevenueReport,headers:s
   for(let r=1;r<rows.length;r++)rows[r][0].style=9;
  }
  const end=rows.length;if(total)rows.push(total.map((v,c)=>cell(v,typeof v==='number'?(moneyColumns.includes(c)?8:7):6)));
- if(!title)return {name,rows,widths,freeze:{rows:1,cols:1},landscape:true,printTitles:'$1:$1'};
+ if(!title){
+  const from=vnDay(report.from),to=vnDay(report.to);
+  rows.unshift([cell(from===to?from:from+' – '+to,1)]);
+  return {name,rows,widths,merges:[`A1:${column(headers.length-1)}1`],freeze:{rows:2,cols:1},landscape:true,printTitles:'$1:$2'};
+ }
  return {name,rows,merges:h.merges,widths,freeze:{rows:5,cols:1},filter:`A5:${column(headers.length-1)}${Math.max(5,end)}`,landscape:true,printTitles:'$1:$5'};
 }
 function worksheet(sheet:Sheet):string{
@@ -138,7 +142,7 @@ export function revenueWorkbook(report:RevenueReport,sales?:readonly Sale[],opti
    for(const {day,gross,invoices} of report.days){
     const daily=byDay.get(day)!;
     if(daily.length!==invoices||sum(daily.map(s=>s.gross))!==gross)throw Error('Hóa đơn không khớp ngày '+day);
-    sheets.push(referenceMatrix({...report,gross},daily,options,vnDay(day).replaceAll('/','-')));
+    sheets.push(referenceMatrix({...report,gross,from:day,to:day},daily,options,vnDay(day).replaceAll('/','-')));
    }
   }
  }else{
