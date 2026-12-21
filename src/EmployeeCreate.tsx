@@ -8,7 +8,7 @@ function inputError(input:Draft){
  if(input.username!==undefined&&!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(input.username.trim().toLowerCase()))return usernameHelp;
  return '';
 }
-export default function EmployeeCreate({userId,onCreated}:{userId:string;onCreated:()=>void}){
+export default function EmployeeCreate({userId,onCreated,children}:{userId:string;onCreated:()=>void;children?:React.ReactNode}){
  const usernameHelpId=useId();
  const key=`pos:employee-create:${userId}`;
  const [draft,setDraft]=useState<Draft|null>(()=>{
@@ -58,7 +58,7 @@ export default function EmployeeCreate({userId,onCreated}:{userId:string;onCreat
   finally{lock.current=false;setBusy(false);}
  }
  return <div className="employee-create">
-  {!open&&<button className="primary" onClick={()=>{setMessage('');setOpen(true);}}>Thêm nhân viên</button>}
+  {!open&&<div className="employee-create-actions"><button className="primary" onClick={()=>{setMessage('');setOpen(true);}}>Thêm nhân viên</button>{children}</div>}
   {message&&(message.startsWith('Đã ')?<Toast message={message}/>:<p role="status">{message}</p>)}
   {open&&<form aria-label="Thêm nhân viên" onSubmit={e=>{e.preventDefault();void send();}}>
    <h3>Thêm nhân viên</h3>

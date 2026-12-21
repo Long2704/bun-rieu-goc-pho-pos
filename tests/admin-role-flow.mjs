@@ -29,7 +29,7 @@ try{for(const role of ['admin','admin_phu','thu_ngan','phuc_vu','bep']){
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
  await page.goto(process.env.POS_TEST_URL||'http://localhost:5200');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('local@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('LocalTest123!');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
  await page.getByRole('button',{name:'Phục vụ',exact:true}).waitFor();
- const open=async()=>{const menu=page.locator('.management-menu');await menu.locator('summary').click();await menu.getByRole('button',{name:'Đổi mật khẩu',exact:true}).click();};
+ const open=async()=>{const menu=page.locator('.management-menu');await menu.locator('summary').click();assert.equal(await menu.getByText('Đổi mật khẩu').count(),0);await menu.getByRole('button',{name:'Quản lý nhân viên',exact:true}).click();await page.getByRole('button',{name:'Đổi mật khẩu',exact:true}).click();};
  if(!['admin','admin_phu'].includes(role)){assert.equal(await page.getByRole('button',{name:'Đổi mật khẩu',exact:true}).count(),0);assert.equal(attempts,0);}
  else{
   await open();let d=page.getByRole('dialog',{name:'Đổi mật khẩu Admin'});

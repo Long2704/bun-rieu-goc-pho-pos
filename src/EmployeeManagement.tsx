@@ -15,7 +15,7 @@ const createdLabel=(value:string)=>new Intl.DateTimeFormat('vi-VN',{
   timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'
 }).format(new Date(value));
 
-export default function EmployeeManagement({active,userId}:{active:boolean;userId:string}){
+export default function EmployeeManagement({active,userId,children}:{active:boolean;userId:string;children?:React.ReactNode}){
  const [draft,setDraft]=useState<Filters>({search:'',role:'',status:''});
  const [filters,setFilters]=useState<Filters>({search:'',role:'',status:''});
  const [rows,setRows]=useState<Employee[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1);
@@ -65,7 +65,7 @@ export default function EmployeeManagement({active,userId}:{active:boolean;userI
   <EmployeeDelete employee={deleting} userId={userId} onClose={()=>setDeleting(null)} onChanged={()=>setReload(n=>n+1)}/>
   <EmployeePasswordReset employee={resetting} userId={userId} onClose={()=>setResetting(null)} onChanged={()=>setReload(n=>n+1)}/>
   <EmployeeEditor employee={editing} userId={userId} onClose={()=>setEditing(null)} onChanged={()=>setReload(n=>n+1)}/>
-  <EmployeeCreate userId={userId} onCreated={()=>{setPage(1);setReload(n=>n+1);}}/>
+  <EmployeeCreate userId={userId} onCreated={()=>{setPage(1);setReload(n=>n+1);}}>{children}</EmployeeCreate>
   <div className="employee-toolbar"><span role="status">{error?'Chưa tải được':!busy||total>0?`${total} nhân viên`:null}</span><button aria-label="Tải lại nhân viên" disabled={busy} onClick={()=>setReload(n=>n+1)}><PosIcon name="refresh"/>Tải lại</button></div>
   <form className="employee-filters" onSubmit={e=>{e.preventDefault();search();}}>
    <label>Tên hoặc tên đăng nhập<input type="search" maxLength={100} value={draft.search} placeholder="Tìm nhân viên…" onChange={e=>setDraft({...draft,search:e.target.value})}/></label>
