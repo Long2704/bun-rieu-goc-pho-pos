@@ -24,6 +24,7 @@ try{
   else if(path.endsWith('/get_linked_table_snapshot'))body={sessions,links:links()};
   else if(path==='/rest/v1/orders')body=kitchen();
   else if(path.endsWith('/get_pos_sync_delta')){const ids=req.postDataJSON().p_session_ids;body={session_ids:ids,sessions:sessions.filter(s=>ids.includes(s.id)),links:links().filter(l=>ids.includes(l.session_id)),kitchen:kitchen().filter(o=>ids.includes(o.session_id))};}
+  else if(path.endsWith('/list_drink_tickets'))body=[];
   else{writes.push(path);throw Error('Unexpected API '+path);}
   await route.fulfill({json:body});
  });
