@@ -2,7 +2,7 @@ import type {Order} from './order-model';
 import useVisibleClock from './useVisibleClock';
 import './table-progress.css';
 
-const waitMinutes={kitchen:10,drinks:5};
+import {waitMinutes} from './wait-limits';
 function WaitFlag({deadline}:{deadline:number}){
  const now=useVisibleClock();
  return now>=deadline?<span className="wait-flag">Chờ lâu</span>:null;

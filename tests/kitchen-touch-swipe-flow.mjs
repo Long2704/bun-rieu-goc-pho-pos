@@ -23,6 +23,7 @@ await context.route('https://uiwzinyckukaqlbznnam.supabase.co/**',async route=>{
   cancelCalls++;const line=orders[0].order_items.find(i=>i.id===req.postDataJSON().p_item_id);assert.ok(line);assert.equal(line.paid,false);line.cancelled_at??='2026-11-09T03:00:00Z';closed=orders[0].order_items.every(i=>i.cancelled_at);
   if(lose){lose=false;return route.fulfill({status:503,json:{message:'Lost cancellation ACK'}});}body=null;
  }else if(path.endsWith('/complete_kitchen_order')){completeCalls++;await new Promise(r=>setTimeout(r,900));if(mode==='fail')return route.fulfill({status:503,json:{message:'Simulated completion failure'}});orders.find(o=>o.id===req.postDataJSON().p_order_id).status='done';acknowledged++;body=null;}
+ else if(path.endsWith('/list_drink_tickets'))body=[];
  else throw Error('Unexpected API '+path);
  await route.fulfill({json:body});
 });
@@ -52,6 +53,6 @@ assert.ok(await page.locator('.swipe-order').first().evaluate(e=>e.getBoundingCl
 assert.equal(await page.locator('.swipe-order').first().getAttribute('aria-busy'),'true');
 await page.waitForFunction(()=>document.querySelectorAll('.kitchen-card').length===1);assert.equal(completeCalls,2,'Touch retry must send exactly once');assert.match(await first().innerText(),/Bàn 2/);
 const events=await page.evaluate(()=>window.__captures);assert.ok(events.some(e=>e.type==='lostpointercapture'&&e.target==='STRONG'),'Exercise native implicit capture transfer from a nested child');
-await touch(first().locator('.order-heading>span'),-144,1);await page.waitForFunction(()=>document.querySelectorAll('.kitchen-card').length===0);assert.equal(completeCalls,3);assert.deepEqual(errors,[]);await context.close();
+await touch(first().locator('.order-heading>time'),-144,1);await page.waitForFunction(()=>document.querySelectorAll('.kitchen-card').length===0);assert.equal(completeCalls,3);assert.deepEqual(errors,[]);await context.close();
 console.log('PASS real touch input: nested dish names/notes/time labels transfer implicit capture without cancelling swipe; left/right, short/vertical/cancelled touches, slow-ACK immediate collapse, failure restoration, retry once, FIFO. Reproduced zero submits before fix, correct completion after fix. Chromium mobile touch, mock API.');
 }finally{await browser.close();}

@@ -44,8 +44,8 @@ export default function SwipeOrderCard({disabled,className,onComplete,children}:
   const outside=direction*(width.current+32);
   // Start visuals and the request together. Server acknowledgement still decides success.
   const departure=Promise.all([
-   animate(card.current,[{transform:`translate3d(${offset.current}px,0,0)`,opacity:1},{transform:`translate3d(${outside}px,0,0)`,opacity:0}],240),
-   animate(wrapper.current,[{height:`${height}px`,marginBottom:'0px'},{height:'0px',marginBottom:`${-gap}px`}],270)
+   animate(card.current,[{transform:`translate3d(${offset.current}px,0,0)`,opacity:1},{transform:`translate3d(${outside}px,0,0)`,opacity:0}],195),
+   animate(wrapper.current,[{height:`${height}px`,marginBottom:'0px'},{height:'0px',marginBottom:`${-gap}px`}],220)
   ]).then(async()=>{if(alive.current&&wrapper.current){await reflow(()=>{if(wrapper.current)wrapper.current.style.display='none';});if(alive.current)setPhase('waiting');}});
   let accepted=false;
   try{accepted=await onComplete(()=>departure);}
@@ -72,5 +72,5 @@ export default function SwipeOrderCard({disabled,className,onComplete,children}:
   gesture.current=null;if(!complete||disabled||lock.current){reset();return;}void finish(Math.sign(dx)||1);
  }
  // Touch browsers transfer capture from the touched child to the card; ignore the child's bubbling capture loss.
- return <div ref={wrapper} className={`swipe-order ${!disabled?'can-swipe':''} ${phase==='dragging'?'is-dragging':''} ${phase==='waiting'?'is-waiting':''} ${phase==='leaving'?'is-leaving':''} ${phase==='restoring'?'is-restoring':''}`} inert={phase==='leaving'||phase==='waiting'||phase==='restoring'} aria-busy={phase==='leaving'||phase==='waiting'}><div className="swipe-order-backdrop" style={{justifyItems:offset.current<0?'end':'start'}} aria-hidden="true">{ready?'Thả để hoàn thành':'Vuốt ngang để hoàn thành'}</div><article ref={card} className={className} onClickCapture={e=>{if((e.target as HTMLElement).closest('[data-complete-ticket]')){e.preventDefault();e.stopPropagation();if(!disabled&&!lock.current){width.current=e.currentTarget.getBoundingClientRect().width;void finish(1);}}}} onDragStart={e=>e.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(gesture.current?.id===e.pointerId)reset();}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&gesture.current?.id===e.pointerId)reset();}}>{children}</article></div>;
+ return <div ref={wrapper} className={`swipe-order ${!disabled?'can-swipe':''} ${phase==='dragging'?'is-dragging':''} ${phase==='waiting'?'is-waiting':''} ${phase==='leaving'?'is-leaving':''} ${phase==='restoring'?'is-restoring':''}`} inert={phase==='leaving'||phase==='waiting'||phase==='restoring'} aria-busy={phase==='leaving'||phase==='waiting'}><div className="swipe-order-backdrop" data-ready={ready} style={{justifyItems:offset.current<0?'end':'start'}} aria-hidden="true">{ready?'✓ Thả để xong':'Vuốt tiếp'}</div><article ref={card} className={className} onClickCapture={e=>{if((e.target as HTMLElement).closest('[data-complete-ticket]')){e.preventDefault();e.stopPropagation();if(!disabled&&!lock.current){width.current=e.currentTarget.getBoundingClientRect().width;void finish(1);}}}} onDragStart={e=>e.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(gesture.current?.id===e.pointerId)reset();}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&gesture.current?.id===e.pointerId)reset();}}>{children}</article></div>;
 }

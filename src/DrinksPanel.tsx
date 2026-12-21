@@ -1,3 +1,4 @@
+import {QueueOverview,TicketClock,TicketTitle} from './QueueOverview';
 import {readRetryMs} from './realtime-sync';
 import LoadingIndicator from './LoadingIndicator';
 import {useEffect,useRef,useState} from 'react';
@@ -125,7 +126,8 @@ export default function DrinksPanel({active,online,realtimeReady,revision,manual
   </nav>
   {readError&&<p role="alert">Chưa đồng bộ được phiếu nước. App sẽ tự thử lại khi có kết nối.</p>}
   {completeError&&<p role="alert">Chưa xác nhận hoàn thành phiếu nước. Bạn có thể bấm Xong hoặc vuốt lại.</p>}
-  {!history&&!!tickets?.length&&<p className="drinks-swipe-help" id="drink-swipe-help">Bấm Xong hoặc vuốt ngang để hoàn thành.</p>}
+  {!history&&!!tickets?.length&&<p className="visually-hidden drinks-swipe-help" id="drink-swipe-help">Bấm Xong hoặc vuốt ngang để hoàn thành.</p>}
+  {!history&&tickets&&<QueueOverview lines={tickets.flatMap(ticket=>ticket.items)}/>}
   <section className="kitchen-grid" aria-label={history?'Phiếu nước đã hoàn thành':'Phiếu nước đang làm'}
    aria-describedby={!history&&tickets?.length?'drink-swipe-help':undefined}>
    {!tickets&&online&&!readError&&<LoadingIndicator label="Đang tải phiếu nước"/>}
@@ -138,7 +140,7 @@ export default function DrinksPanel({active,online,realtimeReady,revision,manual
      className={`kitchen-card${!history&&index===0?' first-order':''}`}
      onComplete={beforeRemove=>complete(ticket,beforeRemove)}>
      <div className="order-heading">
-      <h2 className="kitchen-table-path">{title}</h2><span>{time}</span>
+      <TicketTitle title={title}/>{history?<span>{time}</span>:<TicketClock at={ticket.queued_at} station="drinks"/>}
      </div>
      <TicketOrderLines lines={ticket.items} place={ticket.place} orderedBy={ticket.ordered_by_name}/>
      {!history&&<button type="button" className="primary" data-complete-ticket

@@ -1,0 +1,21 @@
+.kitchen-page .queue-overview{background:#fffcf7;border:1px solid #f0ceb0;border-radius:15px;margin:0 0 12px;color:#602b0f}
+.queue-overview summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:11px 15px;font-size:15px;font-weight:750}
+.queue-overview summary::-webkit-details-marker{display:none}
+.queue-overview summary b{margin-left:auto;color:#a04008;background:#ffe8cf;border-radius:18px;padding:5px 10px;font-size:13px;white-space:nowrap}
+.queue-overview summary:after{content:'';width:7px;height:7px;border:solid #ac500f;border-width:0 2px 2px 0;transform:rotate(45deg);margin-bottom:4px}
+.queue-overview[open] summary:after{transform:rotate(225deg);margin-bottom:-3px}
+.queue-overview ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:0;padding:0 15px 8px;column-gap:28px}
+.queue-overview li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #f4e2d0;padding:7px 0;font-size:14px;overflow-wrap:anywhere}
+.queue-overview strong{color:#a04008}
+.kitchen-page .kitchen-card:has(.ticket-clock){border:1px solid #eadaca;border-left:4px solid #269073;background:#fffefa}
+.kitchen-page .kitchen-card:has([data-wait=soon]){border-left-color:#eb9519}
+.kitchen-page .kitchen-card:has([data-wait=late]){border-left-color:#ce432c;background:#fff8f4}
+.kitchen-page .kitchen-card .order-heading{align-items:center;flex-wrap:wrap}
+.ticket-clock{display:flex;align-items:center;gap:8px;color:#82624e;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ticket-clock b,.takeaway-mark{padding:4px 8px;border-radius:8px;font-size:12px;background:#def5e9;color:#136448}
+.ticket-clock[data-wait=soon] b{background:#ffebc9;color:#8b4804}
+.ticket-clock[data-wait=late] b{background:#ffe0d7;color:#ac2c19}
+.takeaway-mark{display:inline-block;color:#18567f;background:#e1f1ff}
+.kitchen-page .kitchen-card li:not(.kitchen-cancelled-line) .item-note{background:#ffefc6;color:#743701;border-left:3px solid #eb960f;padding:3px 7px;border-radius:4px;overflow-wrap:anywhere}
+.kitchen-page .swipe-order .swipe-order-backdrop{background:#f5dbc5;color:#783608;transition:background .14s}
+.kitchen-page .swipe-order .swipe-order-backdrop[data-ready=true]{background:#157b58;color:white}
