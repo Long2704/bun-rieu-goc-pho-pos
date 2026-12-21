@@ -22,7 +22,7 @@ try{for(const role of ['thu_ngan','chu']){
  else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1',service_type:'dine_in'}];
  else if(path==='/rest/v1/menu_items'||path.endsWith('/list_menu_management'))body=menu;
  else if(path.endsWith('/save_menu_item_in_group')){saves++;const p=req.postDataJSON();Object.assign(menu[0],{name:p.p_name,price:p.p_price,version:2});body=menu[0].id;}
- else if(path.endsWith('/cashier_dashboard_window_with_main')){assert.equal(req.postDataJSON().p_bands.length,7,'cashier legacy bands upgrade');reports++;if(fail)return route.fulfill({status:503,json:{message:'Test unavailable'}});const p=req.postDataJSON();
+ else if(path.endsWith('/cashier_dashboard_window_with_main')){assert.equal(req.postDataJSON().p_bands.length,7,'cashier legacy bands upgrade');assert.equal(req.postDataJSON().p_kind,'all');assert.equal(req.postDataJSON().p_table,null);reports++;if(fail)return route.fulfill({status:503,json:{message:'Test unavailable'}});const p=req.postDataJSON();
  const choices=[{table_id:1,name:'Bàn 1'},{table_id:2,name:'Mang về 2'}];
  const tableData=p.p_kind==='takeaway'||p.p_table===2?[{table_id:2,name:'Mang về 2',invoices:3,visits:3,qty:33}]:p.p_kind==='dine'||p.p_table===1?[{table_id:1,name:'Bàn 1',invoices:5,visits:4,qty:60}]:[{table_id:1,name:'Bàn 1',invoices:5,visits:4,qty:60},{table_id:2,name:'Mang về 2',invoices:3,visits:3,qty:33}];
  const qty=tableData.reduce((n,t)=>n+t.qty,0),invoices=tableData.reduce((n,t)=>n+t.invoices,0),visits=tableData.reduce((n,t)=>n+t.visits,0);
@@ -47,10 +47,18 @@ try{for(const role of ['thu_ngan','chu']){
  await report.getByText('Xem toàn bộ món bán',{exact:true}).click();assert.deepEqual(await report.locator('.dash-two-columns table thead th').allTextContents(),['Món','Số phần']);
  const download=page.waitForEvent('download');await report.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();const file=await download;assert.ok(file.suggestedFilename().endsWith('.xlsx'));await file.saveAs('/workspace/artifacts/cashier-browser-quantity.xlsx');
  assert.equal(await report.getByRole('button',{name:'Xuất CSV',exact:true}).count(),0);assert.equal(await report.locator('.dash-operations').count(),0);
- const burst=reports;await report.getByRole('button',{name:'Mang về',exact:true}).click();await report.getByRole('button',{name:'Tất cả',exact:true}).click();await report.getByRole('button',{name:'Ăn tại bàn',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.dash-tables tfoot')?.textContent?.includes('60'));assert.equal(reports,burst+1,'rapid filter changes coalesce');
- const initial=reports;await report.getByRole('button',{name:'Mang về',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.dash-tables tfoot')?.textContent?.includes('33'));assert.ok(reports>initial);
- await report.getByRole('button',{name:'Tất cả',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.dash-tables tfoot')?.textContent?.includes('93'));
- 
+ const form=report.locator('form').first();
+ assert.deepEqual(await form.locator('.dash-presets button').allTextContents(),['Hôm qua','Hôm nay','7 ngày']);
+ assert.equal(await form.locator('select,.dash-filter-chips').count(),0);
+ const dates=form.locator('input[type=date]');
+ const current=await dates.first().inputValue();
+ const dayAt=n=>new Date(Date.parse(current+'T00:00:00Z')+86400000*n).toISOString().slice(0,10);
+ const readsBefore=reports;
+ for(const [name,start,end] of [['Hôm qua',-1,-1],['7 ngày',-6,0],['Hôm nay',0,0]]){
+  await form.getByRole('button',{name,exact:true}).click();
+  assert.equal(await dates.first().inputValue(),dayAt(start));assert.equal(await dates.last().inputValue(),dayAt(end));
+ }
+ await page.waitForTimeout(450);assert.equal(reports,readsBefore);
  assert.equal(await page.getByRole('button',{name:'Quản lý nhân viên',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Nhật ký hoạt động',exact:true}).count(),0);
  const text=await report.innerText();for(const hidden of ['Thực thu','TB / lượt','Giá trị hóa đơn','Cơ cấu thanh toán','Doanh thu theo ngày','Tiền món chưa thanh toán'])assert.ok(!text.includes(hidden),hidden);
  assert.equal(calls.filter(p=>p==='/rest/v1/bills'||p==='/rest/v1/bill_items'||p.endsWith('/revenue_report_window')).length,0);
@@ -62,4 +70,4 @@ try{for(const role of ['thu_ngan','chu']){
  await open('Quản lý nhân viên');await page.getByRole('button',{name:'Thêm nhân viên',exact:true}).click();const form=page.getByRole('form',{name:'Thêm nhân viên',exact:true});await form.getByLabel('Tên nhân viên',{exact:true}).fill('Thu ngân mới');await form.getByLabel('Tên đăng nhập',{exact:true}).fill('cashier-test');await form.getByLabel('Vai trò nhân viên',{exact:true}).selectOption('thu_ngan');await form.getByLabel('Mật khẩu tạm',{exact:true}).fill('Local123!');await form.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();await page.getByText(/Đã tạo nhân viên/).waitFor();assert.equal(created,true);
  }
  assert.deepEqual(errors,[]);await context.close();
-}console.log('PASS cashier browser: Báo cáo layout retained, KPI/charts removed, quantity-only RPC/Excel; CSV and live operations removed; full receipt list/detail, sales filters, product/table counts, no financial/history/admin requests, error/retry, 375–1440 layout, cashier edits menu price, Owner creates cashier account. All HTTP/WebSockets mocked.');}finally{await browser.close();}
+}console.log('PASS cashier browser: Báo cáo layout retained, KPI/charts removed, quantity-only RPC/Excel; CSV and live operations removed; full receipt list/detail, all sales, product/table counts, no financial/history/admin requests, error/retry, 375–1440 layout, cashier edits menu price, Owner creates cashier account. All HTTP/WebSockets mocked.');}finally{await browser.close();}

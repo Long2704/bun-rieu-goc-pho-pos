@@ -1,13 +1,13 @@
-# Dashboard kinh doanh
+# Báo cáo kinh doanh
 
-Mở **Dashboard** trong menu quản lý. Chỉ tài khoản có quyền xem báo cáo mới thấy mục này.
+Mở **Báo cáo** trong menu quản lý. Chỉ tài khoản có quyền xem báo cáo mới thấy mục này.
 
 ## Xem số liệu
 
-1. Chọn **Hôm nay**, **7 ngày**, **Tháng này** hoặc tự nhập ngày bắt đầu/kết thúc.
+1. Chọn **Hôm qua**, **Hôm nay**, **7 ngày** hoặc tự nhập ngày bắt đầu/kết thúc.
 2. Bấm ô **Từ giờ / Đến giờ** để chọn giờ, phút và giây, kể cả trên iOS.
-3. Bấm **Xem Dashboard**. Khi đổi ngày giờ, dữ liệu và nút xuất sẽ chờ bạn tải lại.
-4. Chọn **Tất cả / Mang về / Ăn tại bàn**, rồi chọn một bàn nếu cần. Bộ lọc bàn áp dụng ngay cho toàn bộ số liệu và file xuất, không tải lại từng hóa đơn.
+3. Bấm **Xem báo cáo**. Khi đổi ngày giờ, dữ liệu và nút xuất sẽ chờ bạn tải lại.
+4. Báo cáo và file Excel tính tất cả các bàn và đơn mang về trong khoảng đã chọn.
 
 **Số hóa đơn** đếm các hóa đơn đã thanh toán. **Lượt bán** đếm phiên bàn có thanh toán trong khoảng chọn: cùng một phiên tại cùng một bàn chỉ tính một lượt dù tách thành nhiều bill. Nếu chuyển sang một phiên/bàn khác thì đó là lượt tại điểm bán nhận thanh toán. Đây không phải số khách hay số lần gửi bếp.
 
@@ -30,6 +30,6 @@ Bấm **Xuất Excel · tất cả khung** một lần để nhận file `.xlsx`
 
 ## Dữ liệu
 
-Dashboard đọc các bảng hóa đơn hiện có qua quyền đăng nhập của bạn; không cần SQL mới. Dữ liệu được tải từng trang và kiểm tra tổng tiền món, tổng hóa đơn và tổng khung giờ. Khoảng quá 50.000 hóa đơn (gồm kỳ so sánh) yêu cầu thu hẹp; lỗi tải không hiển thị tổng một phần thành kết quả đầy đủ.
+Báo cáo đọc các bảng hóa đơn hiện có qua quyền đăng nhập của bạn; không cần SQL mới. Dữ liệu được tải từng trang và kiểm tra tổng tiền món, tổng hóa đơn và tổng khung giờ. Khoảng quá 50.000 hóa đơn (gồm kỳ so sánh) yêu cầu thu hẹp; lỗi tải không hiển thị tổng một phần thành kết quả đầy đủ.
 
 Kiểm thử: chạy app thử nghiệm, rồi `npm run test:dashboard` (hoặc đặt `POS_TEST_URL` theo cổng đang dùng). Các kiểm thử dùng API giả lập, không thanh toán dữ liệu thật.

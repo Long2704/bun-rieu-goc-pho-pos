@@ -62,7 +62,7 @@ function styles():string{
  return '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0;[Red](#,##0)"/><numFmt numFmtId="165" formatCode="#,##0&quot; đ&quot;;[Red](#,##0)&quot; đ&quot;;0&quot; đ&quot;"/></numFmts><fonts count="5">'+fonts+'</fonts><fills count="5">'+fills+'</fills><borders count="2"><border/><border><left style="thin"><color rgb="FFDCE5ED"/></left><right style="thin"><color rgb="FFDCE5ED"/></right><top style="thin"><color rgb="FFDCE5ED"/></top><bottom style="thin"><color rgb="FFDCE5ED"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+formats.length+'">'+formats.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 export type ExcelMenuItem={id:string;name:string;price:number;category:string;sort:number;is_active:boolean};
-export type ExcelReportOptions={soldOnly?:boolean;operations?:import('./ReportOperations').Operations;bands?:readonly {start:string;end:string}[];menu:readonly ExcelMenuItem[];exportedAt?:string};
+export type ExcelReportOptions={bands?:readonly {start:string;end:string}[];menu:readonly ExcelMenuItem[];exportedAt?:string};
 const normalizedName=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:ExcelReportOptions):Sheet{
  const periods=options.bands?.map(({start,end})=>[start,end])??PERIOD_BANDS;
@@ -89,7 +89,7 @@ function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:Ex
  const indices=periods.map((_,index)=>index);
  if(invoices[outside]) indices.push(outside);
  const labels=indices.map(i=>i===outside?'Ngoài khung':periods[i].join('–'));
- const values=[...rows.values()].filter(r=>!options.soldOnly||sum(r.counts)>0).map(r=>[r.name+(r.fallback?' †':''),...indices.map(i=>r.counts[i]),sum(r.counts),r.price,sum(r.counts)*r.price]);
+ const values=[...rows.values()].map(r=>[r.name+(r.fallback?' †':''),...indices.map(i=>r.counts[i]),sum(r.counts),r.price,sum(r.counts)*r.price]);
  const amount=sum([...rows.values()].map(r=>sum(r.counts)*r.price)),last=labels.length+3;
  const sheet=tableSheet('Bán hàng theo giờ',selectedPeriod(report),report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
  sheet.rows[0][0].style=4;
@@ -142,11 +142,6 @@ export function revenueWorkbook(report:RevenueReport,sales?:readonly Sale[],opti
   matrix.rows.push(summary('Số lượng bill',detail.invoices),summary('Số phần mang về¹',detail.takeaway),summary('Số phần giá 0đ²',detail.free),[],[cell('¹ Tất cả món thuộc hóa đơn mang về; không suy đoán đơn vị tô/phần chính.',5)],[cell('² Không đồng nghĩa tất cả món được tặng: chỉ đếm dòng có đơn giá bằng 0đ.',5)],[cell('Các cột giờ tính từ giờ đầu đến trước giờ cuối. Món bán ngoài 06:00–22:00 vẫn được cộng đủ.',5)],[cell('Khăn lạnh / nước uống cũng nằm trong tổng; không cộng thêm lần thứ hai.',5)]);
   matrix.merges?.push(...[3,2,1,0].map(offset=>{const r=matrix.rows.length-offset;return `A${r}:L${r}`;}));
   if(options)sheets.unshift(referenceMatrix(report,detail.current,options));else sheets.push(matrix);
-  const ops=options?.operations;
-  if(ops){
-   sheets.push(tableSheet('Nhân viên','Hoạt động theo nhân viên',report,['Nhân viên','Gửi đơn','Xong bếp','Lượt hủy','Hóa đơn','Thực thu'],ops.staff.map(s=>[s.name,s.placed,s.completed,s.cancellations,s.invoices,s.amount]),[30,15,15,15,15,22],[5]));
-   sheets.push(tableSheet('Món hủy','Giá trị bán của món hủy'+(ops.missing?' · Thiếu chi tiết':''),report,['Món','Số phần','Giá trị đã biết'],ops.items.map(i=>[i.item??'Chưa rõ',i.qty??'',i.amount??'']),[42,18,24],[2]));
-  }
 
  }
  const prefix='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';

@@ -26,7 +26,7 @@ try{
   }else if(path.endsWith('/set_sales_retention_enabled')){retentionEnabled=req.postDataJSON().p_enabled;body=null;}
   else if(path.endsWith('/admin_dashboard_window')){
    requests++;assert.equal(req.postDataJSON().p_bands.length,7,'legacy default settings upgrade before querying');if(fail)return route.fulfill({status:503,json:{message:'Test unavailable'}});
-   const p=req.postDataJSON(),r=bounds(p.p_from_local,p.p_to_local),local=ms=>new Date(ms+7*3600000).toISOString().slice(0,19),filtered=sales.filter(s=>matchesSale(s,p.p_kind,p.p_table===null?'all':String(p.p_table))),generated=today+'T23:59:59+07:00';
+   assert.equal(req.postDataJSON().p_kind,'all');assert.equal(req.postDataJSON().p_table,null);const p=req.postDataJSON(),r=bounds(p.p_from_local,p.p_to_local),local=ms=>new Date(ms+7*3600000).toISOString().slice(0,19),filtered=sales.filter(s=>matchesSale(s,p.p_kind,p.p_table===null?'all':String(p.p_table))),generated=today+'T23:59:59+07:00';
    body={version:1,kind:p.p_kind,table_id:p.p_table,current:aggregateSales(filtered,p.p_from_local,p.p_to_local,p.p_bands,'',generated),previous:aggregateSales(filtered,local(r.previous),local(r.start-1000),p.p_bands,'',generated),table_options:[{table_id:1,name:'Bàn 1',kinds:['dine']},{table_id:2,name:'Mang về 2',kinds:['takeaway']}]};
    if(p.p_kind==='all'&&p.p_table===null)body.operations={
     single:1,tables:1,missing:0,timed:12,seconds:421,slow:2,prior:1000000,until:generated,
@@ -75,18 +75,25 @@ try{
  await panel.getByText('Thu ngân A').waitFor();
  await panel.getByText('Xem món đã hủy').click();
  await panel.getByText('Bún thử').waitFor();
- await dash.getByText('Tùy chỉnh Excel').click();
- await dash.getByLabel('Chỉ hiện món đã bán').check();
- await dash.getByLabel('Thêm trang nhân viên và món hủy').check();
+ assert.equal(await dash.getByText('Tùy chỉnh Excel').count(),0);
  assert.equal(requests,1);assert.equal(rawReads,0);
- const initial=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await dash.getByRole('button',{name:'Ăn tại bàn',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'300');assert.equal(await panel.count(),0);assert.equal(requests,initial+1,'burst emits only final filter');assert.equal(rawReads,0);
- const explicit=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await kpi().waitFor();await page.waitForTimeout(500);assert.equal(requests,explicit+1,'manual submit cancels pending debounce');
- await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'601');
+ const form=dash.locator('form').first();
+ assert.deepEqual(await form.locator('.dash-presets button').allTextContents(),['Hôm qua','Hôm nay','7 ngày']);
+ assert.equal(await form.locator('select,.dash-filter-chips').count(),0);
+ const dates=form.locator('input[type=date]');
+ const current=await dates.first().inputValue();
+ const dayAt=n=>new Date(Date.parse(current+'T00:00:00Z')+86400000*n).toISOString().slice(0,10);
+ const readsBefore=requests;
+ for(const [name,start,end] of [['Hôm qua',-1,-1],['7 ngày',-6,0],['Hôm nay',0,0]]){
+  await form.getByRole('button',{name,exact:true}).click();
+  assert.equal(await dates.first().inputValue(),dayAt(start));assert.equal(await dates.last().inputValue(),dayAt(end));
+ }
+ await page.waitForTimeout(450);assert.equal(requests,readsBefore);
  const downloaded=page.waitForEvent('download');await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();assert.ok((await downloaded).suggestedFilename().endsWith('.xlsx'));if(process.env.TEST_XLSX)await (await downloaded).saveAs(process.env.TEST_XLSX);assert.equal(rawReads,2,'detail is paged only on export');
  const repeat=page.waitForEvent('download');await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();await repeat;assert.equal(rawReads,2,'same snapshot reuses both invoice pages');console.log('Reads after two exports:',rawReads);
  for(const type of ['failure','malformed']){fail=type==='failure';bad=type==='malformed';await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await dash.getByRole('alert').waitFor();assert.equal(await dash.locator('.dash-kpis').count(),0);fail=false;bad=false;await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await kpi().waitFor();}
  assert.equal(rawReads,2,'failed aggregate cannot silently download raw invoices');
  for(const width of [375,768,1440]){await page.setViewportSize({width,height:950});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  holdExport=true;await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();for(let n=0;n<100&&!releaseExport;n++)await page.waitForTimeout(20);assert.ok(releaseExport);await page.getByRole('button',{name:'Đăng xuất',exact:true}).click();await page.getByLabel('Tên đăng nhập',{exact:true}).waitFor();holdExport=false;releaseExport();await page.waitForTimeout(100);assert.equal(downloadCount,2,'logout aborts a pending export');
- assert.deepEqual(errors,[]);console.log(JSON.stringify({fixtureSummaryBytes:summaryBytes,fixtureRawInvoiceBytes:rawBytes,reductionPercent:Math.round((1-summaryBytes/rawBytes)*100)}));console.log('PASS aggregate browser: 601 invoices rendered from one summary, no raw invoice reads on view/filter; 3 rapid filter changes→one RPC; selected-period Excel only on demand; failed/malformed response fails closed; responsive UI. All HTTP/WebSocket mocked.');
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({fixtureSummaryBytes:summaryBytes,fixtureRawInvoiceBytes:rawBytes,reductionPercent:Math.round((1-summaryBytes/rawBytes)*100)}));console.log('PASS aggregate browser: 601 invoices rendered from one summary, no raw invoice reads on view/filter; date presets make no extra requests; selected-period Excel only on demand; failed/malformed response fails closed; responsive UI. All HTTP/WebSocket mocked.');
 }finally{await browser.close();}
