@@ -38,18 +38,22 @@ const sum=(values:number[])=>{const n=values.reduce((a,b)=>a+b,0);if(!Number.isS
 function heading(title:string,report:RevenueReport,columns:number,subtitle?:string):Pick<Sheet,'rows'|'merges'>{
  return {rows:[[cell(title,13)],[cell(`${vnDay(report.from)} → ${vnDay(report.to)} · ${report.filter_label??'Tất cả'} · Giờ Việt Nam`,5)],[cell(subtitle??`BÚN RIÊU GÓC PHỐ · Xuất lúc ${stamp(report)}`,5)],[]],merges:[`A1:${column(columns-1)}1`,`A2:${column(columns-1)}2`,`A3:${column(columns-1)}3`]};
 }
-function tableSheet(name:string,title:string,report:RevenueReport,headers:string[],values:Cell[][],widths:number[],moneyColumns:number[]=[],total?:Cell[]):Sheet{
- const h=heading(title,report,headers.length),rows=h.rows;
+function tableSheet(name:string,title:string|null,report:RevenueReport,headers:string[],values:Cell[][],widths:number[],moneyColumns:number[]=[],total?:Cell[]):Sheet{
+ const h=title ? heading(title,report,headers.length) : {rows:[] as XCell[][],merges:[]},rows=h.rows;
  rows.push(headers.map(v=>cell(v,1)));
  values.forEach((row,i)=>rows.push(row.map((v,c)=>cell(v,typeof v==='number'?(moneyColumns.includes(c)?(i%2?12:3):(i%2?11:2)):(i%2?10:0)))));
+ if(!title){
+  for(let r=1;r<rows.length;r++)rows[r][0].style=9;
+ }
  const end=rows.length;if(total)rows.push(total.map((v,c)=>cell(v,typeof v==='number'?(moneyColumns.includes(c)?8:7):6)));
+ if(!title)return {name,rows,widths,freeze:{rows:1,cols:1},landscape:true,printTitles:'$1:$1'};
  return {name,rows,merges:h.merges,widths,freeze:{rows:5,cols:1},filter:`A5:${column(headers.length-1)}${Math.max(5,end)}`,landscape:true,printTitles:'$1:$5'};
 }
 function worksheet(sheet:Sheet):string{
  if(sheet.rows.length>1048576)throw Error('Báo cáo vượt giới hạn dòng Excel');
  const maxCols=Math.max(...sheet.rows.map(r=>r.length),...sheet.widths?.map((_,i)=>i+1)??[1]),last=column(maxCols-1)+sheet.rows.length,f=sheet.freeze??{rows:5,cols:1};
  const pane=`<pane xSplit="${f.cols}" ySplit="${f.rows}" topLeftCell="${column(f.cols)}${f.rows+1}" activePane="${f.cols?'bottomRight':'bottomLeft'}" state="frozen"/>`;
- return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="23"/><cols>'+Array.from({length:maxCols},(_,i)=>`<col min="${i+1}" max="${i+1}" width="${sheet.widths?.[i]??18}" customWidth="1"/>`).join('')+'</cols><sheetData>'+sheet.rows.map((row,r)=>`<row r="${r+1}" ht="${r===0?34:r===1||r===2?25:r===4?38:25}" customHeight="1">`+row.map((c,i)=>{const ref=column(i)+(r+1),s=c.style??0;
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="23"/><cols>'+Array.from({length:maxCols},(_,i)=>`<col min="${i+1}" max="${i+1}" width="${sheet.widths?.[i]??18}" customWidth="1"/>`).join('')+'</cols><sheetData>'+sheet.rows.map((row,r)=>`<row r="${r+1}" ht="${r===f.rows-1?38:r===0?34:25}" customHeight="1">`+row.map((c,i)=>{const ref=column(i)+(r+1),s=c.style??0;
  // Quantity cells keep their borders and fill, but contain no value when empty.
  if(c.value===0 && (s===2 || s===7 || s===11)) return `<c r="${ref}" s="${s}"/>`;
  if(typeof c.value==='number'){if(!Number.isSafeInteger(c.value))throw Error('Số liệu không hợp lệ');return `<c r="${ref}" s="${s}" t="n"><v>${c.value}</v></c>`;}return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(c.value)}</t></is></c>`;}).join('')+'</row>').join('')+'</sheetData>'+(sheet.filter?`<autoFilter ref="${sheet.filter}"/>`:'')+(sheet.merges?.length?`<mergeCells count="${sheet.merges.length}">${sheet.merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:'')+'<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.15" footer="0.15"/><pageSetup paperSize="9" orientation="'+(sheet.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>'+xml('&LBún Riêu Góc Phố&C&A&RTrang &P / &N')+'</oddFooter></headerFooter></worksheet>';
@@ -91,22 +95,10 @@ function referenceMatrix(report:RevenueReport,current:readonly Sale[],options:Ex
  const labels=indices.map(i=>i===outside?'Ngoài khung':periods[i].join('–'));
  const values=[...rows.values()].map(r=>[r.name+(r.fallback?' †':''),...indices.map(i=>r.counts[i]),sum(r.counts),r.price,sum(r.counts)*r.price]);
  const amount=sum([...rows.values()].map(r=>sum(r.counts)*r.price)),last=labels.length+3;
- const sheet=tableSheet('Bán hàng theo giờ',selectedPeriod(report),report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
- sheet.rows[0][0].style=4;
- sheet.rows[2]=[cell('Tên món và giá theo menu lúc xuất · Số lượng theo hóa đơn đã thanh toán',5)];
- for(let r=5;r<5+values.length;r++)sheet.rows[r][0].style=9;
+ const sheet=tableSheet('Bán hàng theo giờ',null,report,['Khung giờ',...labels,'Tổng cộng','Giá','Thành tiền'],values,[36,...labels.map(()=>14),17,18,22],[last-1,last],['TỔNG MÓN CHÍNH',...indices.map(i=>main[i]),sum(main),'',amount]);
  const summary=(label:string,counts:number[])=>[cell(label,9),...indices.map(i=>number(counts[i])),number(sum(counts)),cell(''),cell('')];
  sheet.rows.push(summary('Số lượng bill',invoices),summary('Chả ốc (Tặng)',gift),summary('Mang về (tô)',takeaway));
  sheet.rows.push([], [cell('Tiền món theo hóa đơn',9),...Array(last-1).fill(cell('')),money(report.gross)], [cell('Chênh lệch giá menu / hóa đơn',9),...Array(last-1).fill(cell('')),money(amount-report.gross)]);
- const notes=[
-  'Dòng xanh: số lượng gồm nhóm Món chính và Riêu thêm (Riêu cua), mỗi phần tính một lần; cột Thành tiền cộng tất cả món trong bảng.',
-  'Mang về (tô): đếm món chính có dấu Mang về trên hóa đơn; dữ liệu cũ chưa có dấu dùng tên bàn bắt đầu bằng “Mang về”.',
-  'Chả ốc (Tặng): chỉ đếm đúng món này; không đếm Chả ốc bán thường hoặc món khác có giá 0đ.',
-  'Giá là giá menu tại lúc xuất. Thành tiền = Giá × Tổng cộng; thực thu Báo cáo không bị thay đổi.',
-  '† Món cũ không còn trong menu: giữ giá và nhóm trên hóa đơn; chỉ cộng món chính khi xác định được nhóm.',
-  'Dòng 1 là khoảng ngày giờ đã chọn để xuất báo cáo, theo giờ Việt Nam; không phải ngày tải file.'
- ];
- for(const text of notes){sheet.rows.push([cell(text,5)]);const r=sheet.rows.length;sheet.merges?.push(`A${r}:${column(last)}${r}`);}
  return sheet;
 }
 type ProductBucket={name:string;price:number;qty:number[];gross:number};
