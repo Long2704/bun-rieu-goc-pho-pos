@@ -1,7 +1,8 @@
+import type {Operations} from './ReportOperations';
 import {supabase} from './supabase';
 import {bounds,bandLabel,shiftDay} from './dashboard-model';
 import type {DashboardReport,TimeBand} from './dashboard-model';
-export type AdminDashboard={version:1;kind:string;table_id:number|null;current:DashboardReport;previous:DashboardReport;table_options:{table_id:number;name:string;has_label?:boolean;kinds:string[]}[]};
+export type AdminDashboard={operations?:Operations|null;version:1;kind:string;table_id:number|null;current:DashboardReport;previous:DashboardReport;table_options:{table_id:number;name:string;has_label?:boolean;kinds:string[]}[]};
 const keys=['invoices','gross','discount','total','cash','transfer'] as const;
 const num=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const local=(ms:number)=>new Date(ms+7*3600000).toISOString().slice(0,19);
@@ -28,6 +29,18 @@ export function validateAdminDashboard(value:unknown,from:string,to:string,bands
   if(r.gross-r.discount!==r.total||r.cash+r.transfer!==r.total||r.products.some(p=>typeof p.name!=='string'||!num(p.qty)||!num(p.gross))||new Set(r.products.map(p=>p.name)).size!==r.products.length||r.products.reduce((s,p)=>s+p.gross,0)!==r.gross||r.table_sales.some(t=>!Number.isInteger(t.table_id)||typeof t.name!=='string'||![t.invoices,t.visits,t.qty,t.total].every(num))||new Set(r.table_sales.map(t=>t.table_id)).size!==r.table_sales.length||r.table_sales.reduce((s,t)=>s+t.total,0)!==r.total||r.table_sales.reduce((s,t)=>s+t.invoices,0)!==r.invoices||r.table_sales.reduce((s,t)=>s+t.visits,0)!==r.visits||r.table_sales.reduce((s,t)=>s+t.qty,0)!==r.products.reduce((s,p)=>s+p.qty,0))throw Error('Tổng báo cáo không khớp.');
   r.products.sort((a,b)=>b.gross-a.gross||a.name.localeCompare(b.name));r.table_sales.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   r.slot_rules=bands.map(bandLabel).join(', ');
+ }
+ const o=d.operations;
+ if(o && (kind!=='all'||table!==null||!Array.isArray(o.staff)||!Array.isArray(o.items)||
+  ![o.single,o.tables,o.timed,o.slow,o.missing].every(num)||o.slow>o.timed||
+  (o.timed?!num(o.seconds):o.seconds!==null)||
+  (o.prior!==undefined&&(!num(o.prior)||!o.until||!Number.isFinite(Date.parse(o.until))))||
+  o.staff.some(s=>typeof s.name!=='string'||![s.placed,s.completed,s.cancellations,s.invoices,s.amount].every(num))||
+  o.items.some(i=>(i.item!==null&&typeof i.item!=='string')||(i.qty!==null&&!num(i.qty))||(i.amount!==null&&!num(i.amount)))||
+  o.staff.reduce((n,s)=>n+s.invoices,0)!==d.current.invoices||
+  o.staff.reduce((n,s)=>n+s.amount,0)!==d.current.total)){
+  // Keep independently validated financial totals available if activity data is incomplete.
+  d.operations=null;
  }
  return d;
 }

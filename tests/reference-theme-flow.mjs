@@ -37,9 +37,9 @@ try{
   }
   if(role==='chu'){
    await p.setViewportSize({width:390,height:844});await p.screenshot({path:out+'/reference-mobile.png',fullPage:true});await p.screenshot({path:out+'/reference-mobile-viewport.png'});
-   await p.locator('.management-menu summary').click();await p.getByRole('button',{name:'Dashboard',exact:true}).waitFor();await p.locator('.management-menu summary').click();
-   await p.setViewportSize({width:1440,height:1000});await p.screenshot({path:out+'/reference-desktop.png'});await p.getByRole('button',{name:'Dashboard',exact:true}).click();await p.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();assert.equal(reportReads,0);await p.getByRole('button',{name:'Phục vụ',exact:true}).click();
-  }else assert.equal(await p.getByRole('button',{name:'Dashboard',exact:true}).count(),0);
+   await p.locator('.management-menu summary').click();await p.getByRole('button',{name:'Báo cáo',exact:true}).waitFor();await p.locator('.management-menu summary').click();
+   await p.setViewportSize({width:1440,height:1000});await p.screenshot({path:out+'/reference-desktop.png'});await p.getByRole('button',{name:'Báo cáo',exact:true}).click();await p.getByRole('heading',{name:'Báo cáo',exact:true}).waitFor();assert.equal(reportReads,0);await p.getByRole('button',{name:'Phục vụ',exact:true}).click();
+  }else assert.equal(await p.getByRole('button',{name:'Báo cáo',exact:true}).count(),0);
   await p.getByRole('button',{name:/^Bàn 1 /}).click();await p.getByRole('button',{name:'Thanh toán',exact:true}).waitFor();assert.equal(await p.locator('.app-navigation').isVisible(),false);await p.getByRole('button',{name:'Quay lại danh sách bàn',exact:true}).click();await p.locator('.app-navigation').waitFor({state:'visible'});
   await p.getByRole('button',{name:/^Bếp \(/}).click();await p.getByRole('heading',{name:'Khu vực bếp',exact:true}).waitFor();assert.equal(await p.locator('.kitchen-card').count(),6);assert.equal(await p.getByRole('button',{name:'Xong',exact:true}).count(),role==='phuc_vu'?0:6);
   assert.deepEqual(errors,[]);await c.close();

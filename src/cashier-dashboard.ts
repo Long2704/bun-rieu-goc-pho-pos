@@ -11,7 +11,7 @@ const unique=(items:unknown[])=>new Set(items).size===items.length;
 const sum=(items:number[])=>items.reduce((n,x)=>n+x,0);
 export function validateCashierDashboard(value:unknown,bands:TimeBand[]):CashierDashboard{
  const r=value as CashierDashboard;
- const fail=()=>{throw Error('Dữ liệu báo cáo chưa đầy đủ hoặc không khớp. Bấm Xem Dashboard để tải lại.');};
+ const fail=()=>{throw Error('Dữ liệu báo cáo chưa đầy đủ hoặc không khớp. Bấm Xem báo cáo để tải lại.');};
  if(!keys(r,['from','to','generated_at','kind','table_id','invoices','visits','qty','slots','products','product_slots','table_sales','table_options','days'])||typeof r.from!=='string'||typeof r.to!=='string'||!Number.isFinite(Date.parse(r.generated_at))||!['all','takeaway','dine'].includes(r.kind)||r.table_id!==null&&!Number.isInteger(r.table_id)||![r.invoices,r.visits,r.qty].every(integer)||r.visits>r.invoices)fail();
  const labels=[...bands.map(b=>`${b.start}–${b.end}`),'Ngoài khung'];
  if(!Array.isArray(r.slots)||r.slots.length!==labels.length||r.slots.some((s,i)=>!keys(s,['slot','slot_index','invoices','qty','main_qty'])||s.slot_index!==i+1||s.slot!==labels[i]||![s.invoices,s.qty,s.main_qty].every(integer)||s.main_qty>s.qty||s.invoices===0&&s.qty!==0))fail();

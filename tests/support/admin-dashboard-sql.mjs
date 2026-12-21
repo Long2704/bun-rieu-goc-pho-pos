@@ -9,6 +9,7 @@ export async function checkAdminAggregation(db,owner,waiter,kitchen,cashier,food
  const one=async(q,p=[])=>{await db.exec('savepoint admin_check');try{const row=(await db.query(q,p)).rows[0];await db.exec('release savepoint admin_check');return row;}catch(e){await db.exec('rollback to admin_check;release savepoint admin_check');throw e;}};
  const as=async id=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id??'']);await db.exec('set role authenticated');};
  await db.exec(readFileSync(new URL('../../supabase/migrations/20261119035622_admin_main_dish_hourly.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../supabase/migrations/20261222000200_admin_report_operations.sql',import.meta.url),'utf8'));
  await db.exec('begin');
  try{
  await db.query('update profiles set is_active=true,must_change_password=false,staff_sessions_revoked_before=null where id=any($1::uuid[])',[[owner,waiter,kitchen,cashier]]);await db.query("update profiles set role='thu_ngan' where id=$1",[cashier]);
@@ -21,6 +22,14 @@ export async function checkAdminAggregation(db,owner,waiter,kitchen,cashier,food
  await as(owner);const raw=(await one("select coalesce(jsonb_agg(to_jsonb(b)||jsonb_build_object('bill_items',(select jsonb_agg(jsonb_build_object('name',i.name,'qty',i.qty,'price',i.price,'category',i.category,'is_takeaway',i.is_takeaway)) from bill_items i where i.bill_id=b.id)) order by b.paid_at,b.id),'[]') rows from bills b where paid_at>='2009-12-30' and paid_at<'2010-01-04'")).rows;
  const stamp=ms=>new Date(ms+7*3600000).toISOString().slice(0,19);
  const report=async(from,to,bands,kind='all',table=null)=>(await one('select admin_dashboard_window($1,$2,$3::jsonb,$4,$5) r',[from,to,JSON.stringify(bands),kind,table])).r;
+ await db.exec('reset role');
+ await db.query(`insert into audit_log(user_id,type,created_at,extra) values
+ ($1,'cancel_item','2010-01-02 09:00+07','{"name":"Món","qty":2,"price":15000}'),
+ ($1,'cancel_table','2010-01-02 09:20+07','{"items":[{"name":"Món","qty":1,"price":15000}]}')`,[owner]);
+ await as(owner);
+ const ops=(await report('2010-01-02','2010-01-02T23:59:59',defaultBands)).operations;
+ assert.equal(ops.items[0].amount,45000);assert.equal(ops.tables,1);assert.equal(ops.single,1);
+ assert.equal(ops.staff.reduce((n,s)=>n+s.invoices,0),3);
  for(const [from,to,bands,kind,table] of [
  ['2010-01-02T00:00:00','2010-01-02T23:59:59',defaultBands,'all',null],
  ['2010-01-02T00:00:00','2010-01-02T23:59:59',defaultBands,'takeaway',null],

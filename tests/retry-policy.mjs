@@ -35,6 +35,10 @@ console.log('5-minute failing Realtime batch: 8 attempts, including initial read
 success=true;
 window.dispatchEvent(new Event('online'));
 await tick(180);
+assert.equal(calls.length,8,"reconnect respects outstanding cooldown");
+await tick(4819);
+assert.equal(calls.length,8);
+await tick(1);
 assert.equal(calls.length,9);
 await tick(60000);
 assert.equal(calls.length,9);

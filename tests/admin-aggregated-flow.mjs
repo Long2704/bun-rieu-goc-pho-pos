@@ -24,6 +24,11 @@ try{
    requests++;assert.equal(req.postDataJSON().p_bands.length,7,'legacy default settings upgrade before querying');if(fail)return route.fulfill({status:503,json:{message:'Test unavailable'}});
    const p=req.postDataJSON(),r=bounds(p.p_from_local,p.p_to_local),local=ms=>new Date(ms+7*3600000).toISOString().slice(0,19),filtered=sales.filter(s=>matchesSale(s,p.p_kind,p.p_table===null?'all':String(p.p_table))),generated=today+'T23:59:59+07:00';
    body={version:1,kind:p.p_kind,table_id:p.p_table,current:aggregateSales(filtered,p.p_from_local,p.p_to_local,p.p_bands,'',generated),previous:aggregateSales(filtered,local(r.previous),local(r.start-1000),p.p_bands,'',generated),table_options:[{table_id:1,name:'Bàn 1',kinds:['dine']},{table_id:2,name:'Mang về 2',kinds:['takeaway']}]};
+   if(p.p_kind==='all'&&p.p_table===null)body.operations={
+    single:1,tables:1,missing:0,timed:12,seconds:421,slow:2,prior:1000000,until:generated,
+    items:[{item:'Bún thử',qty:3,amount:174000}],
+    staff:[{name:'Thu ngân A',placed:3,completed:12,cancellations:2,invoices:body.current.invoices,amount:body.current.total}]
+   };
    if(requests===1){summaryBytes=Buffer.byteLength(JSON.stringify(body));rawBytes=Buffer.byteLength(JSON.stringify(sales));assert.ok(summaryBytes<rawBytes/4);}
    if(bad)body.current.slots.pop();
   }else if(path==='/rest/v1/bills'){
@@ -34,7 +39,7 @@ try{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let downloadCount=0;page.on('download',()=>downloadCount++);page.setDefaultTimeout(12000);await page.clock.setFixedTime(new Date(today+'T23:59:59+07:00'));
  await page.goto(process.env.POS_TEST_URL||'http://localhost:5199');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('mock');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('.table-card').first().waitFor();
- if(await page.locator('.management-menu summary').isVisible())await page.locator('.management-menu summary').click();await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+ if(await page.locator('.management-menu summary').isVisible())await page.locator('.management-menu summary').click();await page.getByRole('button',{name:'Báo cáo',exact:true}).click();
  const firstBand=page.locator('.dash-slot-bars > div').first();await firstBand.getByText('228 phần món chính',{exact:true}).waitFor();
  assert.equal(await firstBand.locator('small').innerText(),'13.566.000đ · 114 hóa đơn');
  const chart=page.locator('.dash-hours');
@@ -50,13 +55,22 @@ try{
   await chart.screenshot({path:process.env.CHART_SHOT,animations:'disabled'});
   await page.setViewportSize({width:1440,height:1000});
  }
- const dash=page.getByRole('region',{name:'Dashboard kinh doanh'}),kpi=()=>dash.locator('.dash-kpis>div').filter({has:page.getByText('Số hóa đơn',{exact:true})}).locator('dd');await kpi().waitFor();assert.equal(await kpi().innerText(),'601');assert.equal(requests,1);assert.equal(rawReads,0,'view never downloads invoice rows');
- const initial=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await dash.getByRole('button',{name:'Ăn tại bàn',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'300');assert.equal(requests,initial+1,'burst emits only final filter');assert.equal(rawReads,0);
- const explicit=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Xem Dashboard',exact:true}).click();await kpi().waitFor();await page.waitForTimeout(500);assert.equal(requests,explicit+1,'manual submit cancels pending debounce');
+ const dash=page.getByRole('region',{name:'Báo cáo kinh doanh'}),kpi=()=>dash.locator('.dash-kpis>div').filter({has:page.getByText('Số hóa đơn',{exact:true})}).locator('dd');await kpi().waitFor();assert.equal(await kpi().innerText(),'601');assert.equal(requests,1);assert.equal(rawReads,0,'view never downloads invoice rows');
+ const panel=dash.getByRole('region',{name:'Phân tích toàn quán'});
+ await panel.getByText('7 phút 1 giây').waitFor();
+ await panel.getByText('Thu ngân A').waitFor();
+ await panel.getByText('Xem món đã hủy').click();
+ await panel.getByText('Bún thử').waitFor();
+ await dash.getByText('Tùy chỉnh Excel').click();
+ await dash.getByLabel('Chỉ hiện món đã bán').check();
+ await dash.getByLabel('Thêm trang nhân viên và món hủy').check();
+ assert.equal(requests,1);assert.equal(rawReads,0);
+ const initial=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await dash.getByRole('button',{name:'Ăn tại bàn',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'300');assert.equal(await panel.count(),0);assert.equal(requests,initial+1,'burst emits only final filter');assert.equal(rawReads,0);
+ const explicit=requests;await dash.getByRole('button',{name:'Mang về',exact:true}).click();await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await kpi().waitFor();await page.waitForTimeout(500);assert.equal(requests,explicit+1,'manual submit cancels pending debounce');
  await dash.getByRole('button',{name:'Tất cả',exact:true}).click();await kpi().waitFor();assert.equal(await kpi().innerText(),'601');
- const downloaded=page.waitForEvent('download');await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();assert.ok((await downloaded).suggestedFilename().endsWith('.xlsx'));assert.equal(rawReads,2,'detail is paged only on export');
+ const downloaded=page.waitForEvent('download');await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();assert.ok((await downloaded).suggestedFilename().endsWith('.xlsx'));if(process.env.TEST_XLSX)await (await downloaded).saveAs(process.env.TEST_XLSX);assert.equal(rawReads,2,'detail is paged only on export');
  const repeat=page.waitForEvent('download');await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();await repeat;assert.equal(rawReads,2,'same snapshot reuses both invoice pages');console.log('Reads after two exports:',rawReads);
- for(const type of ['failure','malformed']){fail=type==='failure';bad=type==='malformed';await dash.getByRole('button',{name:'Xem Dashboard',exact:true}).click();await dash.getByRole('alert').waitFor();assert.equal(await dash.locator('.dash-kpis').count(),0);fail=false;bad=false;await dash.getByRole('button',{name:'Xem Dashboard',exact:true}).click();await kpi().waitFor();}
+ for(const type of ['failure','malformed']){fail=type==='failure';bad=type==='malformed';await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await dash.getByRole('alert').waitFor();assert.equal(await dash.locator('.dash-kpis').count(),0);fail=false;bad=false;await dash.getByRole('button',{name:'Xem báo cáo',exact:true}).click();await kpi().waitFor();}
  assert.equal(rawReads,2,'failed aggregate cannot silently download raw invoices');
  for(const width of [375,768,1440]){await page.setViewportSize({width,height:950});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  holdExport=true;await dash.getByRole('button',{name:'Xuất Excel · tất cả khung',exact:true}).click();for(let n=0;n<100&&!releaseExport;n++)await page.waitForTimeout(20);assert.ok(releaseExport);await page.getByRole('button',{name:'Đăng xuất',exact:true}).click();await page.getByLabel('Tên đăng nhập',{exact:true}).waitFor();holdExport=false;releaseExport();await page.waitForTimeout(100);assert.equal(downloadCount,2,'logout aborts a pending export');

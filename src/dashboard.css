@@ -25,3 +25,15 @@
 .dash-hours .dash-bar i{background:#ffb573}
 .dash-hours .hour-best .dash-bar i{background:#d95b0b}
 @media(max-width:600px){.dashboard .dash-hours .dash-eyebrow{padding-left:24px}}
+
+.report-ops{display:grid;gap:16px;margin:16px 0;grid-template-columns:minmax(0,1fr)}
+.report-ops .dash-two-columns{margin:0}
+.report-ops .dash-card{min-width:0}
+.report-compare{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.report-ops small,.report-compare>div{font-size:13px;line-height:1.6;color:#79563e}
+.report-compare strong,.report-ops .ops-value{display:block;color:#993909;font-size:18px;margin-top:4px;font-variant-numeric:tabular-nums}
+.report-ops .ops-value{font-size:23px;margin-top:14px}
+.report-ops .dash-table{overflow-x:auto}
+.report-ops summary,.dashboard .report-excel summary{cursor:pointer;padding:12px 0;font-weight:650}
+.dashboard .report-excel label{display:flex;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.dashboard .report-excel input[type=checkbox]{width:20px;height:20px;min-height:20px;accent-color:#a94408}
