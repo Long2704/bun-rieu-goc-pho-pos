@@ -22,10 +22,9 @@ export function QueueOverview({lines}:{lines:Line[]}){
 
 const localClock=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'});
 export function TicketClock({at,station}:{at:string;station:keyof typeof waitMinutes}){
- const now=useVisibleClock();
  const start=Date.parse(at);
+ const minutes=useVisibleClock(now=>Math.max(0,Math.floor((now-start)/60000)));
  if(!Number.isFinite(start))return null;
- const minutes=Math.max(0,Math.floor((now-start)/60000));
  const limit=waitMinutes[station];
  const state=minutes>=limit?'late':minutes>=limit/2?'soon':'new';
  return <time dateTime={at} className="ticket-clock" data-wait={state}>

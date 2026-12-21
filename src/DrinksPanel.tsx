@@ -56,11 +56,13 @@ function useDrinkList(history:boolean,enabled:boolean,realtimeReady:boolean,revi
     }
    }
   };
-  const resume=()=>{
+  const resume=(event?:Event)=>{
    clearTimeout(timer);
    if(!visible()||reading)return;
    const last=lastSettled.current,now=Date.now();
-   const delay=!active&&!manualRefresh&&last!==null&&now>=last?Math.max(0,CATALOG_SYNC_MS-(now-last)):0;
+   // Returning to a visible tab also queues a Realtime reconciliation. Its
+   // revision replaces this fallback, avoiding two consecutive ticket reads.
+   const delay=event&&activeRealtime&&!manualRefresh?350:!active&&!manualRefresh&&last!==null&&now>=last?Math.max(0,CATALOG_SYNC_MS-(now-last)):0;
    if(delay)timer=setTimeout(()=>void read(),delay);
    else void read();
   };

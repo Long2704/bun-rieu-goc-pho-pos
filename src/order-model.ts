@@ -26,3 +26,14 @@ export const placeLabel=(id:number)=>id<0?`Mang về #${-id}`:`Bàn ${id}`;
 
 // Completed tickets are ordered by completion, independent of their send time.
 export function latestCompleted<T extends Order>(orders:T[]){return [...orders].sort((a,b)=>(b.done_at??b.created_at).localeCompare(a.done_at??a.created_at)||b.id.localeCompare(a.id));}
+
+// Keep every projection (including linked tables) and preserve source order.
+export function indexTableSessions(sessions:TableSession[]){
+ const byTable=new Map<number,TableSession[]>();
+ for(const session of sessions){
+  const bucket=byTable.get(session.table_id);
+  if(bucket)bucket.push(session);
+  else byTable.set(session.table_id,[session]);
+ }
+ return byTable;
+}

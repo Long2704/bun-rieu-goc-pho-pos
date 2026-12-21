@@ -40,7 +40,8 @@ export function startRealtimeSync(client:SupabaseClient,images:boolean,options:{
   dirty.add(kind);
   if(kind==='orders'){
    const data=payload as {version?:unknown;session_id?:unknown}|undefined;
-   if(data?.version===2&&isSessionId(data.session_id))sessions.add(data.session_id);else fullOrders=true;
+   if(!fullOrders&&data?.version===2&&isSessionId(data.session_id))sessions.add(data.session_id);
+   else {fullOrders=true;sessions.clear();}
    if(sessions.size>30){fullOrders=true;sessions.clear();}
   }
   schedule();
@@ -55,9 +56,9 @@ export function startRealtimeSync(client:SupabaseClient,images:boolean,options:{
    if(status==='SUBSCRIBED')enqueue(kind);
   }));
  const resume=()=>{
-  if(!visible())return;
   if(timer)clearTimeout(timer);
   timer=undefined;
+  if(!visible())return;
   enqueue('orders');
   enqueue('catalog');
  };

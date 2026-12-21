@@ -3,7 +3,7 @@ import {useSyncExternalStore} from 'react';
 // One local clock for all mounted table counters. Never polls the server.
 const listeners=new Set<()=>void>();
 let now=Date.now(),timer:ReturnType<typeof setInterval>|undefined;
-const snapshot=()=>now;
+
 function update(){now=Date.now();for(const listener of listeners)listener();}
 function stop(){if(timer!==undefined){clearInterval(timer);timer=undefined;}}
 function visible(){
@@ -17,4 +17,9 @@ function subscribe(listener:()=>void){
  if(listeners.size===1){document.addEventListener('visibilitychange',visible);visible();}
  return()=>{listeners.delete(listener);if(!listeners.size){stop();document.removeEventListener('visibilitychange',visible);}};
 }
-export default function useVisibleClock(){return useSyncExternalStore(subscribe,snapshot,snapshot);}
+// React only renders when the displayed value changes, even with a shared 1s tick.
+const identity=(time:number)=>time;
+export default function useVisibleClock(select:(time:number)=>number=identity){
+ const snapshot=()=>select(now);
+ return useSyncExternalStore(subscribe,snapshot,snapshot);
+}

@@ -68,5 +68,24 @@ try{
  await badge(3).waitFor({timeout:2500});assert.equal(fullReads,baseline+1);assert.equal(listReads,0);
  await badge(3).click();await page.getByText('1 × Trà đá',{exact:true}).waitFor();
  assert.equal(listReads,1);assert.deepEqual(errors,[]);
+ const beforeHide=listReads;
+ await page.evaluate(()=>{
+  let state='visible';
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>state});
+  window.testVisibility=value=>{state=value;document.dispatchEvent(new Event('visibilitychange'));};
+  window.testVisibility('hidden');
+ });
+ for(let i=0;i<15;i++)inject();
+ await page.waitForTimeout(450);assert.equal(listReads,beforeHide);
+ await page.evaluate(()=>window.testVisibility('visible'));
+ await page.waitForTimeout(950);
+ assert.equal(listReads,beforeHide+1,'one drinks list read on visible resume');
+ await context.setOffline(true);
+ await page.locator('.pwa-offline:visible').filter({hasText:'Cập nhật gần nhất'}).waitFor({timeout:4000});
+ await context.setOffline(false);
+ await page.locator('.pwa-offline:visible').waitFor({state:'hidden',timeout:4000});
+ await page.getByText('1 × Trà đá',{exact:true}).waitFor({timeout:4000});
+ assert.deepEqual(errors,[]);
+ console.log('PASS hidden burst, single queue read on resume and offline recovery');
  console.log('PASS live badge and kitchen share one scoped RPC, retain other sessions, fall back after invalid delta, and only read the detailed queue on entry.');
 }finally{await browser.close();}

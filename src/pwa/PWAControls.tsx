@@ -13,8 +13,8 @@ export function useOnline(){
  useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
  return online;
 }
-export function OfflineNotice({online}:{online:boolean}){
- return online?null:<aside className="pwa-offline" role="status">Mất kết nối. Kết nối mạng để gửi món, cập nhật bếp và thanh toán.</aside>;
+export function OfflineNotice({online,lastSync}:{online:boolean;lastSync?:string}){
+ return online?null:<aside className="pwa-offline" role="status"><span>Mất kết nối. Kết nối mạng để gửi món, cập nhật bếp và thanh toán.</span>{lastSync&&<strong> Cập nhật gần nhất lúc {lastSync}.</strong>}</aside>;
 }
 export default function PWAControls(){
  const [standalone,setStandalone]=useState(()=>matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?:boolean}).standalone===true);

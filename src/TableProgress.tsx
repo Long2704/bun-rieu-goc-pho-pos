@@ -4,8 +4,8 @@ import './table-progress.css';
 
 import {waitMinutes} from './wait-limits';
 function WaitFlag({deadline}:{deadline:number}){
- const now=useVisibleClock();
- return now>=deadline?<span className="wait-flag">Chờ lâu</span>:null;
+ const late=useVisibleClock(now=>Number(now>=deadline));
+ return late?<span className="wait-flag">Chờ lâu</span>:null;
 }
 function Station({label,pending}:{label:string;pending:boolean}){
  return <span className={pending?'preparing':'served'} aria-label={label+(pending?' đang làm':' đã xong')}>
