@@ -19,7 +19,7 @@ try{
    else if(path==='/rest/v1/table_sessions')body=sessions;
    else if(path==='/rest/v1/orders')body=sessions.flatMap(s=>s.orders.map(o=>({...o,table_sessions:{table_id:s.table_id,closed_at:null}})));
    else if(path==='/rest/v1/kitchen_image_tickets'||path.endsWith('/list_drink_tickets'))body=[];
-   else if(path.endsWith('/get_sales_retention_status'))body={retention_days:7,enabled:false,scheduled:false,eligible:{sessions:0,orders:0,invoices:0},last_run:null,next_run:new Date().toISOString()};
+   else if(path.endsWith('/get_sales_retention_status'))body={retention_days:30,enabled:false,scheduled:false,eligible:{sessions:0,orders:0,invoices:0},last_run:null,next_run:new Date().toISOString()};
    else if(path.endsWith('/revenue_report_window')){reportReads++;body={};}
    else throw Error('Unexpected request '+path);
    await route.fulfill({json:body});

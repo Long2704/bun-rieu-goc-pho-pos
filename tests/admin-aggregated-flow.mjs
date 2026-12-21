@@ -6,6 +6,7 @@ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true}),today=vnToday(),before=shiftDay(today,-1);let requests=0,rawReads=0,fail=false,bad=false,summaryBytes=0,rawBytes=0,holdExport=false,releaseExport;
  await context.addInitScript(()=>localStorage.setItem('pos:dashboard-bands:aggregate-owner',JSON.stringify([['06:00','09:00'],['09:00','11:00'],['11:00','13:00'],['13:00','15:00'],['15:00','17:00'],['17:00','22:00']].map(([start,end])=>({start,end})))));
+ let retentionEnabled=true,retentionReads=0;
  const sales=Array.from({length:601},(_,i)=>({id:'bill-'+i,session_id:'session-'+Math.floor(i/3),table_no:i%2?1:2,service_label:i%2?'Bàn 1':'Mang về 2',paid_at:`${today}T${String(6+i%16).padStart(2,'0')}:00:00+07:00`,gross:119000,discount:0,total:119000,method:i%3?'cash':'transfer',bill_items:[{name:'Bún riêu',qty:2,price:58000,category:'bun',is_takeaway:i%2===0},{name:'Trà đá',qty:1,price:3000,category:'do_uong',is_takeaway:i%2===0}]}));
  sales.push({...sales[0],id:'previous',paid_at:before+'T08:00:00+07:00'});
  const groups=[{id:'bun',name:'Món chính',category:'bun',sort:10},{id:'an_them',name:'Món thêm',category:'an_them',sort:20},{id:'do_uong',name:'Đồ uống',category:'do_uong',sort:30}];
@@ -20,6 +21,9 @@ try{
   else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1'},{id:2,name:'Mang về 2'}];
   else if(path==='/rest/v1/menu_items')return route.fulfill({json:[{id:'food',name:'Bún riêu',price:58000,category:'bun',sort:0,is_active:true,is_out:false},{id:'drink',name:'Trà đá',price:3000,category:'do_uong',sort:1,is_active:true,is_out:false}],headers:{'content-range':'0-1/2','access-control-expose-headers':'content-range'}});
   else if(path.endsWith('/menu_group_catalog'))body={groups,assignments:{},non_kitchen_checkout:true};
+  else if(path.endsWith('/get_sales_retention_status')){
+   retentionReads++;body={retention_days:30,retention_mode:'calendar_days',schedule_kind:'daily',enabled:retentionEnabled,scheduled:true,next_run:new Date().toISOString(),last_run:null,eligible:{sessions:0,orders:0,invoices:0}};
+  }else if(path.endsWith('/set_sales_retention_enabled')){retentionEnabled=req.postDataJSON().p_enabled;body=null;}
   else if(path.endsWith('/admin_dashboard_window')){
    requests++;assert.equal(req.postDataJSON().p_bands.length,7,'legacy default settings upgrade before querying');if(fail)return route.fulfill({status:503,json:{message:'Test unavailable'}});
    const p=req.postDataJSON(),r=bounds(p.p_from_local,p.p_to_local),local=ms=>new Date(ms+7*3600000).toISOString().slice(0,19),filtered=sales.filter(s=>matchesSale(s,p.p_kind,p.p_table===null?'all':String(p.p_table))),generated=today+'T23:59:59+07:00';
@@ -56,6 +60,16 @@ try{
   await page.setViewportSize({width:1440,height:1000});
  }
  const dash=page.getByRole('region',{name:'Báo cáo kinh doanh'}),kpi=()=>dash.locator('.dash-kpis>div').filter({has:page.getByText('Số hóa đơn',{exact:true})}).locator('dd');await kpi().waitFor();assert.equal(await kpi().innerText(),'601');assert.equal(requests,1);assert.equal(rawReads,0,'view never downloads invoice rows');
+ assert.equal(retentionReads,0,'no cleanup request on report open');
+ const schedule=dash.locator('.dash-retention summary');
+ assert.match(await schedule.innerText(),/30 ngày/);
+ await schedule.click();
+ await dash.getByText(/Giữ ngày hôm nay và 29 ngày trước/).waitFor();
+ await dash.getByRole('button',{name:'Tạm dừng dọn tự động'}).click();
+ await dash.getByRole('button',{name:'Bật dọn tự động (giữ 30 ngày)'}).click();
+ await dash.getByRole('button',{name:'Tạm dừng dọn tự động'}).waitFor();
+ assert.equal(retentionReads,3);
+ await schedule.click();
  const panel=dash.getByRole('region',{name:'Phân tích toàn quán'});
  await panel.getByText('7 phút 1 giây').waitFor();
  await panel.getByText('Thu ngân A').waitFor();
