@@ -1,6 +1,6 @@
 import {TakeawayBadge} from './ItemTakeaway';
 import {placeLabel} from './order-model';
-import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
+import {forwardRef,useEffect,useLayoutEffect,useImperativeHandle,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {supabase} from './supabase';
 import type {OrderLine, TableSession} from './order-model';
@@ -9,15 +9,18 @@ import './payment.css';
 type Bill={service_label?:string;id:string;invoice_no:number;table_no:number;bill_no:number;gross:number;discount:number;total:number;method:string;cash_received:number|null;change_due:number;paid_at:string;bill_items:{id:string;name:string;price:number;qty:number;note:string;is_takeaway?:boolean|null}[]};
 type Attempt={tableName?:string;requestId:string;sessionId:string;tableId:number;itemIds:string[];method:'cash'|'transfer';discountType:'amount'|'percent';discountValue:number;cash:number|null;gross:number;discount:number;total:number;items:OrderLine[];billNo?:number;billId?:string};
 export type PaymentHandle={open:(billNo?:number)=>void};
-type Props={onClosePaid?:(sessionId:string,tableId:number)=>void;onPendingAmount?:(amount:{total:number;tableId:number}|null)=>void;compact?:boolean;onReady?:(ready:boolean)=>void;userId:string;table:{id:number;name:string}|null;sessions:TableSession[];canPay:boolean;canDiscount:boolean;hasDraft:boolean;onPending:(value:boolean)=>void;onPaid:()=>Promise<void>;receiptRequest?:{id:string;key:number}|null;onReceiptError?:(message:string)=>void};
+type Props={onConfirmed?:(paid:Pick<Attempt,'sessionId'|'tableId'|'itemIds'>)=>boolean;onClosePaid?:(sessionId:string,tableId:number)=>void;onPendingAmount?:(amount:{total:number;tableId:number}|null)=>void;compact?:boolean;onReady?:(ready:boolean)=>void;userId:string;table:{id:number;name:string}|null;sessions:TableSession[];canPay:boolean;canDiscount:boolean;hasDraft:boolean;onPending:(value:boolean)=>void;onPaid:()=>Promise<void>;receiptRequest?:{id:string;key:number}|null;onReceiptError?:(message:string)=>void};
 function integer(raw:string){const text=raw.trim();if(!/^\d+$/.test(text))return null;const n=Number(text);return Number.isSafeInteger(n)?n:null;}
-const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compact=false,onReady,onPendingAmount,userId,table,sessions,canPay,canDiscount,hasDraft,onPending,onPaid,onClosePaid,receiptRequest,onReceiptError},ref){
+const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compact=false,onReady,onPendingAmount,userId,table,sessions,canPay,canDiscount,hasDraft,onPending,onPaid,onConfirmed,onClosePaid,receiptRequest,onReceiptError},ref){
  const key=`goc-pho-payment-v1:${userId}`;
  const [pending,setPending]=useState<Attempt|null>(null),[storageError,setStorageError]=useState(false);
  const [draft,setDraft]=useState<{sessionId:string;tableId:number;tableName?:string;billNo:number;items:OrderLine[]}|null>(null);
  const [chosen,setChosen]=useState<{sessionId:string;billNo:number}|null>(null);
  const [cash,setCash]=useState(''),[method,setMethod]=useState<'cash'|'transfer'>('cash');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState<Bill|null>(null),[open,setOpen]=useState(false);
+ // The table can change via Realtime while pay_bill is in flight.
+ const confirmed=useRef(onConfirmed);
+ useLayoutEffect(()=>{confirmed.current=onConfirmed;},[onConfirmed]);
  const paidContext=useRef<{sessionId:string;tableId:number}|null>(null);
  const dialog=useRef<HTMLDialogElement>(null),lock=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;try{const raw=localStorage.getItem(key);if(raw){const p=JSON.parse(raw);if(!p.requestId||!p.sessionId||!Array.isArray(p.itemIds)||!Array.isArray(p.items))throw new Error();setPending(p);setMethod(p.method);setCash(p.cash===null?'':String(p.cash/1000));}}catch{setStorageError(true);}return()=>{mounted.current=false;};},[key]);
@@ -59,6 +62,7 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
    setPending(attempt);
   }
   lock.current=true;setBusy(true);setError('');
+  let returned=false;
   try{
    if(!attempt.billId){
     const r=await supabase.rpc('pay_bill',{p_session_id:attempt.sessionId,p_request_id:attempt.requestId,p_method:attempt.method,p_expected_item_ids:attempt.itemIds,p_bill_no:attempt.billNo??1,p_discount_type:attempt.discountType,p_discount_value:attempt.discountValue,p_cash_received:attempt.cash});
@@ -67,16 +71,21 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
      if(rejected){localStorage.removeItem(key);if(mounted.current){setPending(null);setDraft(null);}await onPaid();throw new Error(r.error.message);}
      throw new Error(`Chưa xác nhận thanh toán: ${r.error.message}. Dùng Thử lại cùng mã; không thu tiền lần nữa.`);
     }
+    if(typeof r.data!=='string'||!r.data)throw Error('Chưa xác nhận được hóa đơn. Thử lại cùng mã.');
     attempt={...attempt,billId:r.data};
     // Nếu lưu bước này thất bại, mã yêu cầu cũ vẫn cho phép lấy lại cùng hóa đơn.
     try{localStorage.setItem(key,JSON.stringify(attempt));}catch{}
     if(mounted.current)setPending(attempt);
    }
+   // Close the last bill immediately, retaining the retry key and lock until reconciliation.
+   if(mounted.current&&confirmed.current?.(attempt)){
+    returned=true;setOpen(false);setDraft(null);setReceipt(null);
+   }
    await onPaid();
    localStorage.removeItem(key);
-   paidContext.current={sessionId:attempt.sessionId,tableId:attempt.tableId};
+   if(!returned)paidContext.current={sessionId:attempt.sessionId,tableId:attempt.tableId};
    if(mounted.current){setPending(null);setDraft(null);setReceipt(null);setOpen(false);}
-  }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'Chưa xác nhận thanh toán. Thử lại cùng mã.');}
+  }catch(e){if(mounted.current){if(returned)setOpen(true);setError(e instanceof Error?e.message:'Chưa xác nhận thanh toán. Thử lại cùng mã.');}}
   finally{lock.current=false;if(mounted.current)setBusy(false);}
  }
  async function reopen(id:string){if(busy||pending)return;paidContext.current=null;setBusy(true);setError('');try{await loadReceipt(id);}catch{setError('Chưa tải được hóa đơn. Vui lòng thử lại.');onReceiptError?.('Chưa tải được hóa đơn. Vui lòng thử lại.');}finally{setBusy(false);}}
