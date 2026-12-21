@@ -389,7 +389,7 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled) {
 }
 .pos-product-add:active {
   background:#eaf3ff!important;
-  transform:scale(.95)
+  transform:scale(.97)
 }
 .pos-product-selected {
   display:grid;
@@ -729,7 +729,7 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled) {
   height:23px
 }
 .pos-floating-add:active {
-  transform:scale(.96)
+  transform:scale(.97)
 }
 .pos-bottom-bar {
   flex-shrink:0;

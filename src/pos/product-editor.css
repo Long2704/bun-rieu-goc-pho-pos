@@ -68,5 +68,5 @@
 }
 :is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button:disabled {opacity:.4}
 @media(prefers-reduced-motion:no-preference){
- :is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button:active:not(:disabled){transform:scale(.93)}
+ :is(.pos-product-editor,.pos-product-select-card) .pos-quantity-control button:active:not(:disabled){transform:scale(.97)}
 }

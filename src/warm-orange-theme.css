@@ -14,7 +14,7 @@ body {background:#FFF9F2;color:#48271B}
 .pos-app {min-height:100dvh;background:#FFF9F2}
 button,input,select,textarea {accent-color:#F97316}
 button {border-radius:12px;transition:background-color .16s,border-color .16s,transform .16s,box-shadow .16s}
-button:active:not(:disabled) {transform:scale(.985)}
+button:active:not(:disabled) {transform:scale(.97)}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible {outline:3px solid #FB923C;outline-offset:2px}
 button[aria-pressed=true] {background:#FFF0DE;color:#B94709;border-color:#FDBA74}
 button.primary,.primary {background:#F97316;color:#fff;border-color:#F97316}
@@ -93,4 +93,13 @@ article,.table-order,.management-page>section,.login-form {border-color:#F0DFCF;
 @media (prefers-reduced-motion:reduce) {
   button,.table-card {transition:none!important}
   button:active:not(:disabled),.table-card:hover:not(:disabled) {transform:none}
+}
+
+/* Use the app's pressed state without the browser's rectangular overlay. */
+html, button, a, summary, label, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .management-menu > summary { transition: transform .16s }
+  .table-card:active:not(:disabled), .management-menu > summary:active { transform: scale(.97) }
 }
