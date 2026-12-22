@@ -31,7 +31,7 @@ export default function CashierReport({active,userId,tables=[],online=true}:Prop
  const filterLabel='Tất cả hình thức · Tất cả bàn';
  async function exportFile(){if(!report||busy||exporting)return;setExporting(true);try{const {downloadCashierReport}=await import('./cashier-report-export');downloadCashierReport(report,filterLabel,'xlsx');setError('');}catch{setError('Không xuất được báo cáo số lượng. Vui lòng thử lại.');}finally{setExporting(false);}}
  const maxMainQty=Math.max(1,...(report?.slots.map(slot=>slot.main_qty)??[]));
- const top=report?.products.slice(0,6)??[],best=report?.days.reduce((a,b)=>b.qty>a.qty?b:a,report.days[0]),peak=report?.slots.reduce((a,b)=>b.main_qty>a.main_qty?b:a,report.slots[0]);
+ const top=report?.products.slice(0,6)??[];
  return <section className="dashboard" aria-label="Báo cáo">
  <header className="dash-intro"><div><p className="dash-eyebrow">BÚN RIÊU GÓC PHỐ · BUSINESS OVERVIEW</p><h2>Tổng quan vận hành</h2><p>Theo dõi nhịp bán hàng, món bán chạy và hoạt động từng bàn.</p></div><span className={`dash-connection${online?'':' is-offline'}`}><i/>{online?'Kết nối trực tuyến':'Đang ngoại tuyến'}</span></header>
  <form className="dash-filters" onSubmit={e=>{e.preventDefault();void load();}}>
@@ -52,7 +52,6 @@ export default function CashierReport({active,userId,tables=[],online=true}:Prop
   <summary><strong>Bàn &amp; mang về</strong><span>{report.table_sales.length} điểm có bán</span></summary>
   <div className="dash-table"><table><thead><tr><th>Bàn / điểm bán</th><th>Lượt bán</th><th>Hóa đơn</th><th>Số phần</th></tr></thead><tbody>{options.map(([id,name])=>{const t=report.table_sales.find(row=>row.table_id===id);return <tr key={id}><td><strong>{t?.name??name}</strong></td><td>{t?.visits??0}</td><td>{t?.invoices??0}</td><td>{t?.qty??0}</td></tr>;})}</tbody><tfoot><tr><th>Tổng khớp bộ lọc</th><th>{report.visits}</th><th>{report.invoices}</th><th>{report.qty}</th></tr></tfoot></table></div><p className="dash-footnote">Tách nhiều bill trong cùng một phiên tại một bàn vẫn tính 1 lượt. Đây là lượt có thanh toán trong khoảng chọn, không phải số lần gửi bếp hoặc số khách.</p>
  </details>
- <div className="dash-insights"><article className="dash-card"><p className="dash-eyebrow">NGÀY NỔI BẬT</p><h3>Ngày bán tốt nhất</h3><strong>{best&&best.qty>0?best.day.split('-').reverse().join('/'):'Chưa có dữ liệu'}</strong><p>{best&&best.qty>0?`${best.qty} phần bán ra · ${best.invoices} hóa đơn`:'Chọn khoảng có món bán.'}</p></article><article className="dash-card"><p className="dash-eyebrow">GIỜ NỔI BẬT</p><h3>Khung giờ bán nhiều nhất</h3><strong>{peak&&peak.main_qty>0?peak.slot:'Chưa có dữ liệu'}</strong><p>{peak&&peak.main_qty>0?`${peak.main_qty} phần món chính · ${peak.invoices} hóa đơn`:'Chọn khoảng có món bán.'}</p></article><article className="dash-card"><p className="dash-eyebrow">CÁCH ĐỌC SỐ LIỆU</p><h3>Số phần đã bán</h3><p>Tính theo thời điểm thanh toán. Số phần theo khung giờ chỉ tính món chính. Xếp hạng món và số phần theo bàn tính tất cả món đã chốt hóa đơn. Món huỷ không tính vào phần bán ra. Dữ liệu đã dọn không còn trong thống kê.</p></article></div>
  <p className="dash-updated">Cập nhật {new Date(report.generated_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · Làm mới bằng nút Xem báo cáo</p></>}
  </section>;
 }

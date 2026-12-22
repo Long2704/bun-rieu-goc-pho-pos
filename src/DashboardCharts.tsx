@@ -14,7 +14,7 @@ export function TrendChart({days,previous}:{days:RevenueDay[];previous:RevenueDa
  <polyline points={points(previous)} fill="none" stroke="#85a99c" strokeWidth="2" strokeDasharray="5 5"/>{previous.length===1&&<circle cx={x(0)} cy={y(previous[0].total)} r="5" fill="#fffdf9" stroke="#85a99c" strokeWidth="2"><title>Kỳ trước: {money(previous[0].total)}</title></circle>}
  <polyline points={points(days)} fill="none" stroke="#ff7908" strokeWidth="3" strokeLinejoin="round"/>
  {days.map((d,i)=><g key={d.day}><circle cx={x(i)} cy={y(d.total)} r={days.length>31?3:5} fill="#fffdf9" stroke="#fa7504" strokeWidth="2" onMouseEnter={()=>setSelected(i)} onClick={()=>setSelected(i)}><title>{d.day}: {money(d.total)} · {d.invoices} hóa đơn</title></circle>{(i===0||i===days.length-1||days.length<9||i%Math.ceil(days.length/6)===0)&&<text x={x(i)} y="275" textAnchor="middle">{d.day.slice(8)}/{d.day.slice(5,7)}</text>}</g>)}
- </svg><p className="dash-chart-caption" aria-live="polite">{current?`${current.day.split('-').reverse().join('/')} · ${money(current.total)} · ${current.invoices} hóa đơn`:'Chạm một điểm để xem số liệu. Bảng chi tiết có ngay bên dưới.'}</p></>;
+ </svg>{current&&<p className="dash-chart-caption" aria-live="polite">{`${current.day.split('-').reverse().join('/')} · ${money(current.total)} · ${current.invoices} hóa đơn`}</p>}</>;
 }
 export function PaymentChart({cash,transfer}:{cash:number;transfer:number}){
  const total=cash+transfer,pct=total?cash/total*100:0;
@@ -26,7 +26,7 @@ type Metric = keyof typeof metrics;
 type Slot = {name:string} & Record<Metric,number>;
 
 export function SlotChart({slots}:{slots:Slot[]}) {
- const [metric,setMetric] = useState<Metric>('mainQty');
+ const [metric,setMetric] = useState<Metric>('total');
  const max = Math.max(0,...slots.map(slot=>slot[metric]));
  return <article className="dash-card dash-hours">
   <p className="dash-eyebrow">NHỊP BÁN HÀNG</p>

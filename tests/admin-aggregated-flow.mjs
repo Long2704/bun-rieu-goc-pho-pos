@@ -44,8 +44,9 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let downloadCount=0;page.on('download',()=>downloadCount++);page.setDefaultTimeout(12000);await page.clock.setFixedTime(new Date(today+'T23:59:59+07:00'));
  await page.goto(process.env.POS_TEST_URL||'http://localhost:5199');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('mock');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('.table-card').first().waitFor();
  if(await page.locator('.management-menu summary').isVisible())await page.locator('.management-menu summary').click();await page.getByRole('button',{name:'Báo cáo',exact:true}).click();
- const firstBand=page.locator('.dash-slot-bars > div').first();await firstBand.getByText('228 phần món chính',{exact:true}).waitFor();
- assert.equal(await firstBand.locator('small').innerText(),'13.566.000đ · 114 hóa đơn');
+ const firstBand=page.locator('.dash-slot-bars > div').first();await firstBand.getByText('13.566.000đ',{exact:true}).waitFor();
+ assert.equal(await firstBand.locator('small').innerText(),'228 phần món chính · 114 hóa đơn');
+ assert.equal(await page.locator('.dash-hours').getByRole('button',{name:'Thực thu'}).getAttribute('aria-pressed'),'true');
  const chart=page.locator('.dash-hours');
  for(const [label,value] of [['Thực thu','13.566.000đ'],['Hóa đơn','114 hóa đơn'],['Món chính','228 phần món chính']]){
   await chart.getByRole('button',{name:label}).click();
@@ -53,6 +54,16 @@ try{
  }
  await page.waitForTimeout(450);
  assert.equal(requests,1);assert.equal(rawReads,0);
+ for(const width of [320,375,390,430,768]){
+  await page.setViewportSize({width,height:844});
+  const boxes=await page.locator('.dash-period-inputs input,.report-clock-trigger').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  for(const i of [0,2]){
+   assert.ok(boxes[i].right+8<=boxes[i+1].left,'date and clock spacing '+width);
+   assert.equal(boxes[i].height,boxes[i+1].height);
+   assert.equal(boxes[i].top,boxes[i+1].top);
+  }
+ }
+ await page.setViewportSize({width:1440,height:1000});
  if(process.env.CHART_SHOT){
   await page.setViewportSize({width:390,height:844});
   await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
@@ -71,7 +82,7 @@ try{
  assert.equal(retentionReads,3);
  await schedule.click();
  const panel=dash.getByRole('region',{name:'Phân tích toàn quán'});
- await panel.getByText('7 phút 1 giây').waitFor();
+ assert.equal(await panel.getByText('Thời gian làm phiếu bếp').count(),0);assert.equal(await dash.locator('.dash-insights').count(),0);
  await panel.getByText('Thu ngân A').waitFor();
  await panel.getByText('Xem món đã hủy').click();
  await panel.getByText('Bún thử').waitFor();
