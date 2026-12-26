@@ -1,10 +1,11 @@
+import CancelReason from './CancelReason';
 import {drinkWasServed,placeLabel} from './order-model';
 import PosIcon from './PosIcon';
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from './supabase';
 import type {OrderLine,TableSession} from './order-model';
 import ConfirmDialog from './ConfirmDialog';
-type Attempt={tableName?:string;requestId:string;sessionId:string;tableId:number;items:OrderLine[]};
+type Attempt={reason?:string;tableName?:string;requestId:string;sessionId:string;tableId:number;items:OrderLine[]};
 export default function CancelTablePanel({restrictServedCancellation=false,userId,table,sessions,disabled,onPending,onChanged,onCancelled,onMessage}:{restrictServedCancellation?:boolean;userId:string;table:{id:number;name:string}|null;sessions:TableSession[];disabled:boolean;onPending:(v:boolean)=>void;onChanged:()=>Promise<void>;onCancelled:()=>void;onMessage:(message:string)=>void}){
  const key=`goc-pho-cancel-table-v1:${userId}`;
  const [pending,setPending]=useState<Attempt|null>(null),[draft,setDraft]=useState<Attempt|null>(null),[storageError,setStorageError]=useState(false),[busy,setBusy]=useState(false),[open,setOpen]=useState(false),[error,setError]=useState('');
@@ -21,7 +22,8 @@ export default function CancelTablePanel({restrictServedCancellation=false,userI
   if(!pending){try{localStorage.setItem(key,JSON.stringify(attempt));}catch{setError('Không lưu được mã hủy bàn. Chưa gửi yêu cầu.');return;}setPending(attempt);}
   lock.current=true;setBusy(true);setError('');
   try{
-   const r=await supabase.rpc('cancel_table_session',{p_session_id:attempt.sessionId,p_request_id:attempt.requestId,p_expected_item_ids:attempt.items.map(i=>i.id)});
+   const args={p_session_id:attempt.sessionId,p_request_id:attempt.requestId,p_expected_item_ids:attempt.items.map(i=>i.id)};
+   const r=attempt.reason?.trim()?await supabase.rpc('cancel_table_with_reason',{...args,p_reason:attempt.reason.trim()}):await supabase.rpc('cancel_table_session',args);
    if(r.error){
     if(r.error.code==='P0001'&&['Bàn có món đã ra. Phục vụ không thể hủy cả bàn.','Bàn có món đã ra. Chỉ Admin mới có thể hủy cả bàn.','Bạn không có quyền hủy bàn.','Phiên bàn không còn mở.','Bàn vừa được chuyển. Đồng bộ và kiểm tra lại.','Danh sách món đã thay đổi. Đồng bộ và xác nhận hủy bàn lại.'].includes(r.error.message)){
      localStorage.removeItem(key);if(alive.current){setPending(null);setDraft(null);setOpen(false);}await onChanged();throw new Error(r.error.message);
@@ -39,6 +41,6 @@ export default function CancelTablePanel({restrictServedCancellation=false,userI
  {storageError&&<p role="alert">Không đọc được yêu cầu hủy bàn chờ. Không xóa dữ liệu trình duyệt; liên hệ hỗ trợ.</p>}
  {pending&&<aside role="status"><strong>Hủy bàn chờ xác nhận · {pending.tableName??placeLabel(pending.tableId)}</strong><p>Giữ nguyên mã và danh sách {pending.items.length} dòng món.</p><button disabled={busy} onClick={()=>{setOpen(true);}}>Kiểm tra yêu cầu hủy bàn</button></aside>}
  {!open&&error&&<p role="alert">{error}</p>}
- <ConfirmDialog open={open} title={`Xác nhận hủy ${snapshot?.tableName??placeLabel(snapshot?.tableId??0)}`} busy={busy} error={error} confirmDisabled={!pending&&served} confirmLabel={pending?'Thử lại cùng mã hủy bàn':(snapshot?.tableId??0)<0?'Xác nhận hủy đơn':'Xác nhận hủy cả bàn'} onConfirm={()=>void cancel()} onClose={()=>setOpen(false)}><p>Hủy toàn bộ món chưa thanh toán trong danh sách dưới đây. Báo bếp nếu đã chuẩn bị món.</p><ul>{snapshot?.items.map(i=><li key={i.id}>{i.qty} × {i.name} · {(i.price*i.qty).toLocaleString('vi-VN')}đ</li>)}</ul><p>Các món đã trả tiền và hóa đơn được giữ nguyên.</p></ConfirmDialog>
+ <ConfirmDialog open={open} title={`Xác nhận hủy ${snapshot?.tableName??placeLabel(snapshot?.tableId??0)}`} busy={busy} error={error} confirmDisabled={!pending&&served} confirmLabel={pending?'Thử lại cùng mã hủy bàn':(snapshot?.tableId??0)<0?'Xác nhận hủy đơn':'Xác nhận hủy cả bàn'} onConfirm={()=>void cancel()} onClose={()=>setOpen(false)}><p>Hủy toàn bộ món chưa thanh toán trong danh sách dưới đây. Báo bếp nếu đã chuẩn bị món.</p><ul>{snapshot?.items.map(i=><li key={i.id}>{i.qty} × {i.name} · {(i.price*i.qty).toLocaleString('vi-VN')}đ</li>)}</ul><CancelReason value={snapshot?.reason??''} disabled={busy||!!pending} onChange={reason=>setDraft(d=>d?{...d,reason}:null)}/><p>Các món đã trả tiền và hóa đơn được giữ nguyên.</p></ConfirmDialog>
  </section>;
 }

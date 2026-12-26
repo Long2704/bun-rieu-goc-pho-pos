@@ -18,8 +18,9 @@ try{
    else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1'}];
    else if(path==='/rest/v1/table_sessions')body=closed?[]:[{id:'session',table_id:1,orders:[order]}];
    else if(path==='/rest/v1/orders')body=[{...order,table_sessions:{table_id:1,closed_at:closed?'closed':null}}];
-   else if(path.endsWith('/cancel_table_session')){
-    const payload=req.postDataJSON();calls.push(payload);assert.ok(!payload.p_expected_item_ids.includes('paid'));
+   else if(path.endsWith('/list_drink_tickets'))body=[];
+   else if(path.endsWith('/cancel_table_session')||path.endsWith('/cancel_table_with_reason')){
+    const payload=req.postDataJSON();if(role==='chu')assert.equal(payload.p_reason,'Khách rời bàn');calls.push(payload);assert.ok(!payload.p_expected_item_ids.includes('paid'));
     if(applied.has(payload.p_request_id))body=null;
     else if(stale){stale=false;items.push({...items[1],id:'late',name:'Món gọi thêm'});return route.fulfill({status:400,json:{code:'P0001',message:'Danh sách món đã thay đổi. Đồng bộ và xác nhận hủy bàn lại.'}});}
     else{assert.deepEqual([...payload.p_expected_item_ids].sort(),items.filter(item=>!item.paid&&!item.cancelled_at).map(item=>item.id).sort());items.filter(item=>!item.paid).forEach(item=>item.cancelled_at='cancelled');closed=true;applied.add(payload.p_request_id);audits.push({actor:'staff',role});if(lost){lost=false;return route.fulfill({status:503,json:{message:'Lost response'}});}body=null;}
@@ -31,7 +32,7 @@ try{
   if(role!=='chu')assert.equal(await page.locator('.cancel-line-button').count(),0,'No individual item cancellation granted');
   await page.getByRole('button',{name:'Thêm món',exact:true}).click();await page.getByRole('button',{name:'Thao tác bàn',exact:true}).click();await page.getByRole('button',{name:'Hủy cả Bàn 1',exact:true}).click();
   const confirm=page.getByRole('dialog',{name:'Xác nhận hủy Bàn 1',exact:true});await confirm.waitFor();assert.ok(!(await confirm.locator('ul').innerText()).includes('Bún đã thanh toán'));await confirm.getByRole('button',{name:'Quay lại',exact:true}).click();assert.equal(calls.length,0);
-  await page.getByRole('button',{name:'Hủy cả Bàn 1',exact:true}).click();await confirm.getByRole('button',{name:'Xác nhận hủy cả bàn',exact:true}).click();
+  await page.getByRole('button',{name:'Hủy cả Bàn 1',exact:true}).click();if(role==='chu'){await confirm.getByLabel(/Lý do hủy/).fill('Khách rời bàn');await confirm.screenshot({path:'/workspace/artifacts/huy-ban.png'});}await confirm.getByRole('button',{name:'Xác nhận hủy cả bàn',exact:true}).click();
   if(role==='phuc_vu'){await page.getByRole('alert').filter({hasText:'Danh sách món đã thay đổi.'}).waitFor();assert.equal(applied.size,0);await page.getByRole('button',{name:'Hủy cả Bàn 1',exact:true}).click();await confirm.getByText('Món gọi thêm',{exact:false}).waitFor();await confirm.getByRole('button',{name:'Xác nhận hủy cả bàn',exact:true}).click();}
   if(role!=='chu'){await confirm.getByRole('button',{name:'Thử lại cùng mã hủy bàn',exact:true}).waitFor();assert.equal(await page.locator('.has-pos-workspace').count(),1,'Failed cancellation stays at the table');await page.reload();if(role==='bep')await page.getByRole('button',{name:'Phục vụ',exact:true}).click();await page.getByRole('button',{name:'Kiểm tra yêu cầu hủy bàn',exact:true}).click();await page.getByRole('button',{name:'Thử lại cùng mã hủy bàn',exact:true}).click();}await page.getByRole('heading',{name:'Sơ đồ bàn',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('dialog[open]').length===0);assert.equal(await page.locator('dialog[open]').count(),0,'All cancellation/action dialogs close');assert.equal(await page.locator('.has-pos-workspace').count(),0,'Successful cancellation leaves the table');if(role!=='chu')assert.deepEqual(calls.at(-1),calls.at(-2));assert.equal(applied.size,1);assert.equal(audits.length,1);assert.equal(paid.cancelled_at,null);assert.equal(paid.paid,true);assert.deepEqual(errors,[]);await context.close();
