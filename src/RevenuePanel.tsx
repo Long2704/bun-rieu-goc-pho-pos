@@ -1,3 +1,5 @@
+import {salesRow} from './pos-sheets';
+import {SheetsButton,sheetsEnabled} from "./SheetsButton";
 import ReportPresets from './ReportPresets';
 import {ReportOperations} from './ReportOperations';
 import LoadingIndicator from './LoadingIndicator';
@@ -14,11 +16,11 @@ import type {Sale,TimeBand} from './dashboard-model';
 import {loadDashboardSales} from './dashboard-data';
 import {TrendChart,SlotChart} from './DashboardCharts';
 import './dashboard.css';
-type Props={serverReports?:boolean;active?:boolean;userId?:string;tables?:{id:number;name:string}[];online?:boolean;};
+type Props={canSyncSheets?:boolean;serverReports?:boolean;active?:boolean;userId?:string;tables?:{id:number;name:string}[];online?:boolean;};
 type Data={aggregate?:AdminDashboard;rules?:string;rows:Sale[];generatedAt:string;from:string;to:string};
 const localStamp=(ms:number)=>new Date(ms+7*3600000).toISOString().slice(0,19);
 const stamp=(date:string)=>new Date(date).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
-export default function RevenuePanel({serverReports=false,active,userId='owner',tables=[],online=true}:Props){
+export default function RevenuePanel({canSyncSheets=false,serverReports=false,active,userId='owner',tables=[],online=true}:Props){
  const [from,setFrom]=useState(vnToday),[to,setTo]=useState(vnToday),[fromTime,setFromTime]=useState('00:00:00'),[toTime,setToTime]=useState('23:59:59');
  const [data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[exporting,setExporting]=useState(false),[error,setError]=useState('');
  const [bands,setBands]=useState<TimeBand[]>(()=>{try{const saved=JSON.parse(localStorage.getItem(`pos:dashboard-bands:${userId}`)||'null');return restoreReportBands(saved);}catch{return defaultBands;}});
@@ -26,6 +28,7 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
  const exportController=useRef<AbortController|null>(null);
  // Reuse only a successful export of this exact Dashboard snapshot, in memory.
  const expiryTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const [cost,setCost]=useState<{source:Data;row:number[]|null}|null>(null);
  const recentExport=useRef<{source:Data;rows:Sale[];expires:number}|null>(null);
  useEffect(()=>{
   recentExport.current=null;
@@ -80,6 +83,7 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
     recentExport.current={source:data,rows:sales,expires:performance.now()+60000};
    }
    await downloadRevenueWorkbook(report,sales,{menu,bands,exportedAt:new Date().toISOString()});setError('');
+   if(canSyncSheets&&data&&sales&&sheetsEnabled)setCost({source:data,row:salesRow(report,sales)});
   }catch{if(!request.signal.aborted)setError('Không xuất được Excel. Kiểm tra dữ liệu rồi thử lại.');}
   finally{if(!request.signal.aborted)setExporting(false);}
  }
@@ -99,7 +103,7 @@ export default function RevenuePanel({serverReports=false,active,userId='owner',
  <details className="dash-band-settings"><summary>Tùy chỉnh khung giờ · {bands.length} khung</summary><p>Mốc cuối không tính vào khung trước: 06–09 gồm 06:00:00 đến 08:59:59; 09:00:00 thuộc khung kế tiếp. Các khung phải theo thứ tự và không chồng nhau.</p><div className="dash-band-inputs">{bands.map((b,i)=><div key={i}><label>Từ<input aria-label={`Khung ${i+1} từ`} value={b.start} placeholder="06:00" maxLength={5} onChange={e=>setBands(bands.map((v,n)=>n===i?{...v,start:e.target.value}:v))}/></label><span>→</span><label>Đến<input aria-label={`Khung ${i+1} đến`} value={b.end} placeholder="09:00" maxLength={5} onChange={e=>setBands(bands.map((v,n)=>n===i?{...v,end:e.target.value}:v))}/></label><button type="button" aria-label={`Xóa khung ${i+1}`} disabled={bands.length===1} onClick={()=>setBands(bands.filter((_,n)=>n!==i))}>×</button></div>)}</div><div className="dash-band-actions"><button disabled={bands.length>=12} onClick={()=>setBands([...bands,{start:bands.at(-1)?.end??'06:00',end:'24:00'}])}>+ Thêm khung giờ</button><button onClick={()=>setBands(defaultBands)}>Khôi phục 7 khung ban đầu</button></div><small>Nhập HH:mm, có thể dùng 24:00 cho mốc cuối. Giờ nằm ngoài các khung vẫn được tính trong “Ngoài khung”.</small>{!bandsValid&&<p role="alert" className="dash-alert">Kiểm tra lại giờ bắt đầu/kết thúc. Tối đa 12 khung, không trùng hoặc chồng nhau.</p>}</details>
  {busy&&<LoadingIndicator label="Đang tổng hợp hóa đơn và đối chiếu số liệu"/>}
  {report&&previous&&<>
- <div className="dash-result-heading"><p>{reportPeriodLabel(report.from)} — {reportPeriodLabel(report.to)}</p><div><button className="primary" disabled={busy||exporting} onClick={()=>void exportExcel()}><PosIcon name="download"/>{'Xuất Excel · tất cả khung'}</button></div></div>
+ <div className="dash-result-heading"><p>{reportPeriodLabel(report.from)} — {reportPeriodLabel(report.to)}</p><div><button className="primary" disabled={busy||exporting} onClick={()=>void exportExcel()}><PosIcon name="download"/>{'Xuất Excel · tất cả khung'}</button>{canSyncSheets&&active!==false&&!busy&&<SheetsButton key={report.generated_at+report.from+report.to} row={cost&&cost.source===data?cost.row:null}/>}</div></div>
  <dl className="dash-kpis">{[
  ['Thực thu',money(report.total),previous.total?`${((report.total-previous.total)/previous.total*100).toFixed(1)}% so với kỳ trước`:'Kỳ trước chưa có doanh thu để so sánh','report'],
  ['Số hóa đơn',String(report.invoices),`${previous.invoices} hóa đơn ở kỳ trước`,'invoice'],
