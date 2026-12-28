@@ -53,27 +53,24 @@ await run();assert.equal(calls,1);
 console.log('PASS multi-day batch, empty day, cancellation, late duplicate, VN midnight, partial range and reconciliation');
 const extraItems=['Huyết non','Đậu hủ','Chả cá','Chả ốc','Chả ốc (Tặng)','Giò khoanh']
  .map((name,i)=>({name,price:0,qty:i+1}));
-const withExtras=dailyRows(batch,[{...bills[0],bill_items:[...bills[0].bill_items,...extraItems]},...bills.slice(1)],[
- {day:d1.day,item:'Chả ốc (Tặng)',qty:5,prepared:true},
- {day:d1.day,item:'Chả ốc',qty:4,prepared:false},
- {day:d2.day,item:'Canh bún góc phố',qty:3,prepared:true}
-]);
-assert.deepEqual(withExtras[0].slice(17),[1,1,2,3,4,5,6,0,0,0,0,0,0,0,0,5,0,4]);
-assert.equal(withExtras[1][2],0);
-assert.equal(withExtras[1][26],3);
+const withExtras=dailyRows(batch,[{...bills[0],bill_items:[...bills[0].bill_items,...extraItems]},...bills.slice(1)]);
+assert.deepEqual(withExtras[0].slice(17),[1,1,2,3,4,5,6]);
+assert.equal(headers.length,26);
+assert.equal(withExtras.length,2);
 let count=0;
+
 globalThis.fetch=async(url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:AK18','POS!AA19:AK19','POS!B20:R20','POS!T20:AK20']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!B20:R20','POS!T20:Z20']);
  count++;
  for(const part of data){
   const [,col,line]=part.range.match(/!([A-Z]+)(\d+)/);
   const cells=days[Number(line)-4];
-  part.values[0].forEach((n,i)=>cells[{B:1,T:19,AA:26}[col]+i]=n);
+  part.values[0].forEach((n,i)=>cells[{B:1,T:19}[col]+i]=n);
  }
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
 for(let i=0;i<2;i++)await sendRows('demo','mock',withExtras,new AbortController().signal);
 assert.equal(count,1);
-console.log('PASS sold and gifted portions, prepared cancellations, unconfirmed, cancellation-only day and retry');
+console.log('PASS sold and gifted portions, no writes beyond Z, retry');

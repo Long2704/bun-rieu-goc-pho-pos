@@ -226,21 +226,6 @@ try {
   const logs=(await db.query("select type,extra from audit_log where session_id=$1 and type in ('cancel_table','cancel_item') order by type",[original.session_id])).rows;
   assert.deepEqual(logs.map(l=>l.extra.reason),['Khách đổi ý','Khách về']);
   assert.equal(logs[0].extra.qty,2);assert.equal(logs[1].extra.items[0].qty,3);
-  await db.exec(migration('20261228000000_report_kitchen_losses.sql'));
-  await asUser(1);
-  const cooked=await one('select submit_order(9300,gen_random_uuid(),$1::jsonb) id',[JSON.stringify([{menu_item_id:food,qty:8}])]);
-  const first=await one('select i.id,o.session_id from orders o join order_items i on i.order_id=o.id where o.id=$1',[cooked.id]);
-  await asUser(3);await one('select complete_kitchen_order($1)',[cooked.id]);
-  await asUser(1);
-  await one("select cancel_order_quantity($1,8,3,'test')",[first.id]);
-  const left=await one('select id from order_items where order_id=$1 and cancelled_at is null',[cooked.id]);
-  await one("select cancel_table_with_reason($1,gen_random_uuid(),$2::uuid[],'test')",[first.session_id,[left.id]]);
-  const losses=(await one(`select admin_dashboard_window((now() at time zone 'Asia/Ho_Chi_Minh')::date,
-   (now() at time zone 'Asia/Ho_Chi_Minh')::date+time '23:59:59',$1::jsonb,'all',null)->'operations'->'kitchen_losses' as result`,
-   [JSON.stringify([{start:'06:00',end:'09:00'},{start:'09:00',end:'11:00'},{start:'11:00',end:'13:00'},{start:'13:00',end:'15:00'},{start:'15:00',end:'17:00'},{start:'17:00',end:'19:00'},{start:'19:00',end:'22:00'}])])).result;
-  assert.ok(losses.some(x=>x.prepared&&x.qty>=8));
-  assert.ok(losses.some(x=>!x.prepared&&x.qty>=5));
-  await db.exec('reset role');
   await db.exec(migration('20261222000000_quick_notes.sql'));
   await db.exec(migration('20261222000100_nonretryable_revision_conflicts.sql'));
   const saveNotes=()=>one("select save_quick_notes(array['Không rau'],array['Đá riêng'],0) saved");
