@@ -1,6 +1,7 @@
 import {formatMoney as money} from './format';
 
 export type Operations = {
+ kitchen_losses?:{day:string;item:string;qty:number;prepared:boolean}[];
  staff:{name:string;placed:number;completed:number;cancellations:number;invoices:number;amount:number}[];
  items:{item:string|null;qty:number|null;amount:number|null}[];
  single:number;tables:number;missing:number;timed:number;seconds:number|null;slow:number;

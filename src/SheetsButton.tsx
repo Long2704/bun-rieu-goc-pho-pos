@@ -20,8 +20,8 @@ function loadGoogle(){
  }).finally(()=>{loading=undefined;});
  return loading;
 }
-export function SheetsButton({report,prepare,disabled,onBusy}:{
- report:RevenueReport;prepare:(signal:AbortSignal)=>Promise<number[][]>;disabled:boolean;onBusy:(busy:boolean)=>void;
+export function SheetsButton({report,prepare,disabled,onBusy,losses}:{
+ losses?:unknown[];report:RevenueReport;prepare:(signal:AbortSignal)=>Promise<number[][]>;disabled:boolean;onBusy:(busy:boolean)=>void;
 }){
  const [msg,status]=useState(''),[busy,setBusy]=useState(false),[fallback,show]=useState(false);
  const full=report.from.endsWith('T00:00:00')&&report.to.endsWith('T23:59:59');
@@ -37,18 +37,18 @@ export function SheetsButton({report,prepare,disabled,onBusy}:{
  useEffect(()=>{
   let current=true;
   status('');show(false);setBusy(false);
-  if(full&&report.invoices&&sheetsEnabled&&!oauth()){
+  if(full&&(report.invoices||losses?.length)&&sheetsEnabled&&!oauth()){
    setBusy(true);status('Đang tải đăng nhập Google…');
    loadGoogle().then(()=>{if(current)status('');},()=>{
     if(current){status('Không tải được accounts.google.com. Kiểm tra mạng hoặc tiện ích chặn nội dung.');show(true);}
    }).finally(()=>{if(current)setBusy(false);});
   }
   return ()=>{current=false;controller.current?.abort();};
- },[full,report.invoices]);
+ },[full,report.invoices,losses?.length]);
  if(!sheetsEnabled)return null;
  function sync(){
   if(!full){status('Chọn từ 00:00:00 ngày đầu đến 23:59:59 ngày cuối.');return;}
-  if(!report.invoices){status('Không có hóa đơn. Đã giữ nguyên sổ.');return;}
+  if(!report.invoices&&!losses?.length){status('Không có hóa đơn. Đã giữ nguyên sổ.');return;}
   const google=oauth();
   if(!google){
    setBusy(true);
@@ -74,7 +74,7 @@ export function SheetsButton({report,prepare,disabled,onBusy}:{
       const rows=await getRows(request.signal);
       const skipped=report.days.length-rows.length;
       const message=await sendRows(id,res.access_token,rows,request.signal)+(skipped?' Bỏ qua '+skipped+' ngày không có hóa đơn.':'');
-      if(!request.signal.aborted){status(message);setBusy(false);}}
+      if(!request.signal.aborted){status(message+(losses?'':' Chưa có dữ liệu hủy theo ngày.'));setBusy(false);}}
      catch(e){fail(e instanceof Error?e.message:'Kiểm tra lại trang POS.');}
     }
    }).requestAccessToken();
@@ -86,10 +86,10 @@ export function SheetsButton({report,prepare,disabled,onBusy}:{
    const [row]=await getRows(request.signal);
    const day=String(row[0]);
    await navigator.clipboard.writeText(row.slice(0,17).join('\t'));
-   status('Dán vào cột B ngày '+day.slice(6)+'/'+day.slice(4,6)+'/'+day.slice(0,4)+' trên tab POS. Giữ nguyên S và nhập '+row[17]+' vào T (riêu thêm).');
+   status('Dán vào cột B ngày '+day.slice(6)+'/'+day.slice(4,6)+'/'+day.slice(0,4)+' trên tab POS. Giữ nguyên S và nhập '+row[17]+' vào T (riêu thêm). Cột U–AK chưa được cập nhật.');
   }catch(e){status(e instanceof Error?e.message:'Không sao chép được.');}finally{setBusy(false);}
  }
  return <><button type="button" disabled={busy||disabled} onClick={sync}>Đồng bộ Google Sheets{report.days.length>1?' · '+report.days.length+' ngày':''}</button>
- {fallback&&report.days.length===1&&!disabled&&!busy&&<button type="button" onClick={copy}>Sao chép B–R</button>}
+ {fallback&&report.invoices>0&&report.days.length===1&&!disabled&&!busy&&<button type="button" onClick={copy}>Sao chép B–R</button>}
  {msg&&<span role="status" style={{flexBasis:'100%',fontSize:14}}>{msg}</span>}</>;
 }
