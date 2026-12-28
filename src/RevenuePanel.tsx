@@ -1,5 +1,5 @@
-import {salesRow} from './pos-sheets';
-import {SheetsButton,sheetsEnabled} from "./SheetsButton";
+import {dailyRows} from './pos-sheets';
+import {SheetsButton} from "./SheetsButton";
 import ReportPresets from './ReportPresets';
 import {ReportOperations} from './ReportOperations';
 import LoadingIndicator from './LoadingIndicator';
@@ -26,9 +26,9 @@ export default function RevenuePanel({canSyncSheets=false,serverReports=false,ac
  const [bands,setBands]=useState<TimeBand[]>(()=>{try{const saved=JSON.parse(localStorage.getItem(`pos:dashboard-bands:${userId}`)||'null');return restoreReportBands(saved);}catch{return defaultBands;}});
  const controller=useRef<AbortController|null>(null),lock=useRef(false),autoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const exportController=useRef<AbortController|null>(null);
- // Reuse only a successful export of this exact Dashboard snapshot, in memory.
+ // Reuse only validated invoice details for this exact Dashboard snapshot, in memory.
  const expiryTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const [cost,setCost]=useState<{source:Data;row:number[]|null}|null>(null);
+ const [syncing,setSyncing]=useState(false);
  const recentExport=useRef<{source:Data;rows:Sale[];expires:number}|null>(null);
  useEffect(()=>{
   recentExport.current=null;
@@ -65,25 +65,31 @@ export default function RevenuePanel({canSyncSheets=false,serverReports=false,ac
  },[data,stale,bandsValid,bands,filterLabel]);
  const report=reports?.current,previous=reports?.previous;
  const ops=data?.aggregate?.operations;
- async function exportExcel(){
-  if(!report||busy||exporting)return;const request=new AbortController();exportController.current=request;setExporting(true);
-  try{
-   const [{downloadRevenueWorkbook},{loadExcelMenu}]=await Promise.all([import('./revenue-workbook'),import('./revenue-export-menu')]);
-   if(request.signal.aborted)return;
+ async function details(signal:AbortSignal){
+   if(!report||!data)throw Error('Hãy xem báo cáo trước.');
    const cached=recentExport.current;
    const reuse=cached && cached.source===data && performance.now()<cached.expires;
    const rows=reuse?cached.rows:data?.aggregate
-    ?loadDashboardSales(report.from,report.to,request.signal,false,report.generated_at).then(result=>result.rows)
+    ?loadDashboardSales(report.from,report.to,signal,false,report.generated_at).then(result=>result.rows)
     :data?.rows;
-   const [menu,sales]=await Promise.all([loadExcelMenu(request.signal),rows]);
-   if(request.signal.aborted)return;
+   const sales=await rows;
+   if(signal.aborted||!sales)throw Error('Đã dừng tải hóa đơn.');
    if(data?.aggregate && !reuse && sales && sales.length<=5000){
     clearTimeout(expiryTimer.current);
     expiryTimer.current=setTimeout(()=>{recentExport.current=null;},60000);
     recentExport.current={source:data,rows:sales,expires:performance.now()+60000};
    }
+   return sales;
+ }
+ async function exportExcel(){
+  if(!report||busy||exporting)return;const request=new AbortController();exportController.current=request;setExporting(true);
+  try{
+   const [{downloadRevenueWorkbook},{loadExcelMenu}]=await Promise.all([import('./revenue-workbook'),import('./revenue-export-menu')]);
+   if(request.signal.aborted)return;
+   const [menu,sales]=await Promise.all([loadExcelMenu(request.signal),details(request.signal)]);
+   if(request.signal.aborted)return;
    await downloadRevenueWorkbook(report,sales,{menu,bands,exportedAt:new Date().toISOString()});setError('');
-   if(canSyncSheets&&data&&sales&&sheetsEnabled)setCost({source:data,row:salesRow(report,sales)});
+
   }catch{if(!request.signal.aborted)setError('Không xuất được Excel. Kiểm tra dữ liệu rồi thử lại.');}
   finally{if(!request.signal.aborted)setExporting(false);}
  }
@@ -103,7 +109,7 @@ export default function RevenuePanel({canSyncSheets=false,serverReports=false,ac
  <details className="dash-band-settings"><summary>Tùy chỉnh khung giờ · {bands.length} khung</summary><p>Mốc cuối không tính vào khung trước: 06–09 gồm 06:00:00 đến 08:59:59; 09:00:00 thuộc khung kế tiếp. Các khung phải theo thứ tự và không chồng nhau.</p><div className="dash-band-inputs">{bands.map((b,i)=><div key={i}><label>Từ<input aria-label={`Khung ${i+1} từ`} value={b.start} placeholder="06:00" maxLength={5} onChange={e=>setBands(bands.map((v,n)=>n===i?{...v,start:e.target.value}:v))}/></label><span>→</span><label>Đến<input aria-label={`Khung ${i+1} đến`} value={b.end} placeholder="09:00" maxLength={5} onChange={e=>setBands(bands.map((v,n)=>n===i?{...v,end:e.target.value}:v))}/></label><button type="button" aria-label={`Xóa khung ${i+1}`} disabled={bands.length===1} onClick={()=>setBands(bands.filter((_,n)=>n!==i))}>×</button></div>)}</div><div className="dash-band-actions"><button disabled={bands.length>=12} onClick={()=>setBands([...bands,{start:bands.at(-1)?.end??'06:00',end:'24:00'}])}>+ Thêm khung giờ</button><button onClick={()=>setBands(defaultBands)}>Khôi phục 7 khung ban đầu</button></div><small>Nhập HH:mm, có thể dùng 24:00 cho mốc cuối. Giờ nằm ngoài các khung vẫn được tính trong “Ngoài khung”.</small>{!bandsValid&&<p role="alert" className="dash-alert">Kiểm tra lại giờ bắt đầu/kết thúc. Tối đa 12 khung, không trùng hoặc chồng nhau.</p>}</details>
  {busy&&<LoadingIndicator label="Đang tổng hợp hóa đơn và đối chiếu số liệu"/>}
  {report&&previous&&<>
- <div className="dash-result-heading"><p>{reportPeriodLabel(report.from)} — {reportPeriodLabel(report.to)}</p><div><button className="primary" disabled={busy||exporting} onClick={()=>void exportExcel()}><PosIcon name="download"/>{'Xuất Excel · tất cả khung'}</button>{canSyncSheets&&active!==false&&!busy&&<SheetsButton key={report.generated_at+report.from+report.to} row={cost&&cost.source===data?cost.row:null}/>}</div></div>
+ <div className="dash-result-heading"><p>{reportPeriodLabel(report.from)} — {reportPeriodLabel(report.to)}</p><div><button className="primary" disabled={busy||exporting||syncing} onClick={()=>void exportExcel()}><PosIcon name="download"/>{'Xuất Excel · tất cả khung'}</button>{canSyncSheets&&active!==false&&!busy&&<SheetsButton key={report.generated_at+report.from+report.to} report={report} disabled={exporting} onBusy={setSyncing} prepare={async signal=>dailyRows(report,await details(signal))}/>}</div></div>
  <dl className="dash-kpis">{[
  ['Thực thu',money(report.total),previous.total?`${((report.total-previous.total)/previous.total*100).toFixed(1)}% so với kỳ trước`:'Kỳ trước chưa có doanh thu để so sánh','report'],
  ['Số hóa đơn',String(report.invoices),`${previous.invoices} hóa đơn ở kỳ trước`,'invoice'],

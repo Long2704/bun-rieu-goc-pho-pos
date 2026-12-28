@@ -34,27 +34,61 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
  return row.every(n=>Number.isSafeInteger(n)&&n>=0)?row:null;
 }
 
-export async function sendRow(id:string,token:string,row:number[],signal:AbortSignal){
+export function dailyRows(report:RevenueReport,sales:Sale[]){
+ if(!report.from.endsWith('T00:00:00')||!report.to.endsWith('T23:59:59'))throw Error('Chọn trọn ngày từ 00:00:00 đến 23:59:59.');
+ const byDay=new Map<string,Sale[]>();
+ const ids=new Set<string>();
+ for(const sale of sales){
+  const day=new Date(Date.parse(sale.paid_at)+7*3600000).toISOString().slice(0,10);
+  if(day<report.from.slice(0,10)||day>report.to.slice(0,10))continue;
+  if(ids.has(sale.id))throw Error('Trùng hóa đơn. Hãy tải lại báo cáo.');
+  ids.add(sale.id);
+  if(!byDay.has(day))byDay.set(day,[]);
+  byDay.get(day)!.push(sale);
+ }
+ if(ids.size!==report.invoices)throw Error('Số hóa đơn đã thay đổi. Hãy tải lại báo cáo.');
+ const rows:number[][]=[];
+ for(const d of report.days){
+  const list=byDay.get(d.day)??[];
+  const row=salesRow({...report,...d,from:d.day+'T00:00:00',to:d.day+'T23:59:59'},list);
+  if(!row||row[4]!==d.discount||list.reduce((n,b)=>n+(b.method==='cash'?b.total:0),0)!==d.cash)
+   throw Error('Lệch số liệu ngày '+d.day+'. Hãy tải lại báo cáo.');
+  if(d.invoices>0)rows.push(row);
+ }
+ if(rows.reduce((n,r)=>n+r[2],0)!==report.invoices||rows.reduce((n,r)=>n+r[1],0)!==report.total)throw Error('Tổng kỳ không khớp.');
+ return rows;
+}
+
+export async function sendRows(id:string,token:string,rows:number[][],signal:AbortSignal){
+ if(!rows.length)return 'Không có hóa đơn. Đã giữ nguyên sổ.';
+ if(new Set(rows.map(r=>r[0])).size!==rows.length)throw Error('Ngày bị trùng.');
+
  const root='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'/values/';
  const auth={Authorization:'Bearer '+token};
  const check=await fetch(root+'POS!A3:T368?valueRenderOption=UNFORMATTED_VALUE',{headers:auth,signal});
  if(!check.ok)throw Error('Không đọc được trang POS. Kiểm tra quyền Google.');
  const [head,...days]=(await check.json()).values as unknown[][];
  if(!head||headers.some((v,i)=>head[i]!==v))throw Error('Các cột POS không đúng mẫu.');
+ const data:{range:string;values:number[][]}[]=[];
+ const changed:string[]=[];
+ for(const row of rows){
  const s=String(row[0]),serial=Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z')/86400000+25569;
  const matches=days.filter(d=>d[0]===serial);
- if(matches.length!==1)throw Error('Ngày không có trong sổ hoặc bị trùng.');
+ if(matches.length!==1)throw Error('Ngày '+s+' không có trong sổ hoặc bị trùng. Chưa ghi dữ liệu.');
  const current=matches[0],line=days.indexOf(current)+4;
  if(current[1]!=null&&current[1]!==''&&current[1]!==row[0])throw Error('Mã ngày sai. Đã dừng đồng bộ.');
  const stored=[...current.slice(1,18),current[19]];
- if(stored.length===18&&row.every((v,i)=>stored[i]===v))return 'Dữ liệu đã khớp.';
- if(stored.some(v=>v!=null&&v!=='')&&!window.confirm('Thay số liệu POS đã có tại dòng '+line+' cho ngày '+s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4)+'?'))return 'Đã hủy.';
- const data=[{range:'POS!B'+line+':R'+line,values:[row.slice(0,17)]},{range:'POS!T'+line,values:[[row[17]]]}];
+  if(stored.length===18&&row.every((v,i)=>stored[i]===v))continue;
+  if(stored.some(v=>v!=null&&v!==''))changed.push(s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4));
+  data.push({range:'POS!B'+line+':R'+line,values:[row.slice(0,17)]},{range:'POS!T'+line,values:[[row[17]]]});
+ }
+ if(!data.length)return 'Đã khớp '+rows.length+' ngày. Không cần ghi lại.';
+ if(changed.length&&!window.confirm('Thay số liệu đã có của '+changed.length+' ngày ('+changed.slice(0,10).join(', ')+(changed.length>10?'…':'')+')? Hủy sẽ giữ nguyên cả đợt.'))return 'Đã hủy. Chưa ghi ngày nào.';
  const result=await fetch(root.slice(0,-1)+':batchUpdate',{
   method:'POST',headers:{...auth,'Content-Type':'application/json'},signal,
   body:JSON.stringify({data,valueInputOption:'RAW',includeValuesInResponse:true,responseValueRenderOption:'UNFORMATTED_VALUE'})
  });
  const responses=result.ok?(await result.json()).responses:null;
  if(data.some((part,i)=>JSON.stringify(responses?.[i]?.updatedData?.values)!==JSON.stringify(part.values)))throw Error('Chưa xác nhận được kết quả. Kiểm tra lại trang POS.');
- return 'Đã đồng bộ dòng '+line+'.';
+ return 'Đã cập nhật '+data.length/2+' ngày · '+(rows.length-data.length/2)+' ngày đã khớp.';
 }
