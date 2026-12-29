@@ -1,7 +1,9 @@
 import type {RevenueReport} from './revenue-export';
 
 import {isTakeaway,saleName,type Sale} from './dashboard-model';
-export const headers=["Ngày","Mã ngày","Thực thu POS","Hóa đơn","Món khác • gộp","Giảm giá","Quán · TT","Quán · ĐĐ","Quán · GP","Mang · TT","Mang · ĐĐ","Mang · GP","Tiền quán TT","Tiền quán ĐĐ","Tiền quán GP","Tiền mang TT","Tiền mang ĐĐ","Tiền mang GP","Kiểm tra","Riêu thêm • phần","Huyết non","Đậu hũ","Chả cá","Chả ốc","Chả ốc tặng","Giò khoanh"];
+const drinks=["Trà đá","Sữa đậu nành","Pepsi","Nước sâm","Trà xanh 0 độ","Sting","Nước suối","7Up","Ô long","Trà C2","Khăn lạnh","Nước ngọt"];
+const drinkNames=drinks.map(n=>n.toLowerCase());
+export const headers=["Ngày","Mã ngày","Thực thu POS","Hóa đơn","Món khác • gộp","Giảm giá","Quán · TT","Quán · ĐĐ","Quán · GP","Mang · TT","Mang · ĐĐ","Mang · GP","Tiền quán TT","Tiền quán ĐĐ","Tiền quán GP","Tiền mang TT","Tiền mang ĐĐ","Tiền mang GP","Kiểm tra","Riêu thêm • phần","Huyết non","Đậu hũ","Chả cá","Chả ốc","Chả ốc tặng","Giò khoanh","Kiểm tra món thêm",...drinks,...drinks.map(n=>"Tiền "+n)];
 const types=['truyền thống','đầy đủ','góc phố'];
 const extras=[['riêu cua','riêu thêm','riêu cua thêm'],['huyết non','huyết thêm'],['đậu hủ','đậu hũ','đậu thêm','đậu hũ thêm','đậu hủ thêm'],['chả cá','chả cá thêm'],['chả ốc','chả ốc thêm'],['chả ốc (tặng)','chả ốc tặng'],['giò khoanh','giò heo','giò thêm']];
 function menuIndex(label:string){
@@ -16,6 +18,7 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
  if(r.from!==day+'T00:00:00'||r.to!==day+'T23:59:59'||r.total!==r.cash+r.transfer)return null;
  const start=Date.parse(day+'T00:00:00+07:00');
  const qty=Array(6).fill(0),gross=Array(6).fill(0),ids=new Set<string>();
+ const units=drinks.map(()=>0), amounts=drinks.map(()=>0);
  const extra:number[]=Array(7).fill(0);
  let other=0,discount=0,total=0;
  for(const sale of sales){
@@ -26,6 +29,11 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
   total+=sale.total;
   discount+=sale.discount;
   for(const item of sale.bill_items){
+   const drink=drinkNames.indexOf(item.name.normalize('NFC').trim().toLowerCase());
+   if(drink>=0){
+    units[drink]+=item.qty;
+    amounts[drink]+=item.qty*item.price;
+   }
    const index=menuIndex(item.name);
    if(index<0||index>=3){
     other+=item.price*item.qty;
@@ -38,7 +46,7 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
   }
  }
  if(ids.size!==r.invoices||total!==r.total||total+discount!==other+gross.reduce((a,b)=>a+b,0))return null;
- const row=[Number(day.replaceAll('-','')),total,ids.size,other,discount,...qty,...gross,...extra];
+ const row=[Number(day.replaceAll('-','')),total,ids.size,other,discount,...qty,...gross,...extra,...units,...amounts];
  return row.every(n=>Number.isSafeInteger(n)&&n>=0)?row:null;
 }
 
@@ -73,7 +81,7 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
 
  const root='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'/values/';
  const auth={Authorization:'Bearer '+token};
- const check=await fetch(root+'POS!A3:Z368?valueRenderOption=UNFORMATTED_VALUE',{headers:auth,signal});
+ const check=await fetch(root+'POS!A3:AY368?valueRenderOption=UNFORMATTED_VALUE',{headers:auth,signal});
  if(!check.ok)throw Error('Không đọc được trang POS. Kiểm tra quyền Google.');
  const [head,...days]=(await check.json()).values as unknown[][];
  if(!head||headers.some((v,i)=>head[i]!==v))throw Error('Các cột POS không đúng mẫu.');
@@ -86,12 +94,13 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
  if(matches.length!==1)throw Error('Ngày '+s+' không có trong sổ hoặc bị trùng. Chưa ghi dữ liệu.');
  const current=matches[0],line=days.indexOf(current)+4;
  if(current[1]!=null&&current[1]!==''&&current[1]!==row[0])throw Error('Mã ngày sai. Đã dừng đồng bộ.');
- if(row.length!==24||!row[2])throw Error('Sai cấu trúc dữ liệu đồng bộ.');
- const stored=[...current.slice(1,18),...current.slice(19,26)];
+ if(row.length!==48||!row[2])throw Error('Sai cấu trúc dữ liệu đồng bộ.');
+ const stored=[...current.slice(1,18),...current.slice(19,26),...current.slice(27,51)];
  if(stored.length===row.length&&row.every((v,i)=>stored[i]===v))continue;
  if(stored.some(v=>v!=null&&v!==''))changed.push(s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4));
  data.push({range:'POS!B'+line+':R'+line,values:[row.slice(0,17)]});
- data.push({range:'POS!T'+line+':Z'+line,values:[row.slice(17)]});
+ data.push({range:'POS!T'+line+':Z'+line,values:[row.slice(17,24)]});
+ data.push({range:'POS!AB'+line+':AY'+line,values:[row.slice(24)]});
  updates++;
  }
  if(!data.length)return 'Đã khớp '+rows.length+' ngày. Không cần ghi lại.';

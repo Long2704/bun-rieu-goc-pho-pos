@@ -6,7 +6,7 @@ const report={from:'2026-12-15T00:00:00',to:'2026-12-15T23:59:59',cash:100000,tr
 const sale={id:'1',table_no:1,paid_at:'2026-12-14T17:00:00Z',total:115000,discount:1000,bill_items:[{name:'Bún riêu truyền thống',qty:1,price:58000},{name:'Canh bún truyền thống',qty:1,price:58000,is_takeaway:true}]};
 const sales=[sale,{...sale,id:'2',total:25000,discount:0,bill_items:[{name:'Riêu cua',qty:1,price:25000}]},{...sale,paid_at:'2026-12-14T16:59:59Z'}];
 const row=salesRow(report,sales);
-assert.deepEqual(row,[20261215,140000,2,25000,1000,1,0,0,1,0,0,58000,0,0,58000,0,0,1,0,0,0,0,0,0]);
+assert.deepEqual(row.slice(0,24),[20261215,140000,2,25000,1000,1,0,0,1,0,0,58000,0,0,58000,0,0,1,0,0,0,0,0,0]);
 assert.equal(salesRow({...report,to:'2026-12-16T23:59:59'},sales),null);
 assert.equal(salesRow({...report,cash:0},sales),null);
 assert.equal(salesRow(report,[sale,sale]),null);
@@ -17,8 +17,8 @@ globalThis.fetch=async (url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  assert.match(url,/values:batchUpdate$/);
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18']);
- writes++;days[14]=[46371,...data[0].values[0],'OK',...data[1].values[0]];
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18']);
+ writes++;days[14]=[46371,...data[0].values[0],'OK',...data[1].values[0],'OK',...data[2].values[0]];
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
 const send=()=>sendRows('demo','mock',[row],new AbortController().signal);
@@ -42,7 +42,7 @@ globalThis.fetch=async(url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  calls++;
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!B20:R20','POS!T20:Z20']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18','POS!B20:R20','POS!T20:Z20','POS!AB20:AY20']);
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
 const run=()=>sendRows('demo','mock',rows,new AbortController().signal);
@@ -54,23 +54,33 @@ console.log('PASS multi-day batch, empty day, cancellation, late duplicate, VN m
 const extraItems=['Huyết non','Đậu hủ','Chả cá','Chả ốc','Chả ốc (Tặng)','Giò khoanh']
  .map((name,i)=>({name,price:0,qty:i+1}));
 const withExtras=dailyRows(batch,[{...bills[0],bill_items:[...bills[0].bill_items,...extraItems]},...bills.slice(1)]);
-assert.deepEqual(withExtras[0].slice(17),[1,1,2,3,4,5,6]);
-assert.equal(headers.length,26);
+assert.deepEqual(withExtras[0].slice(17,24),[1,1,2,3,4,5,6]);
+assert.equal(headers.length,51);
 assert.equal(withExtras.length,2);
 let count=0;
 
 globalThis.fetch=async(url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!B20:R20','POS!T20:Z20']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18','POS!B20:R20','POS!T20:Z20','POS!AB20:AY20']);
  count++;
  for(const part of data){
   const [,col,line]=part.range.match(/!([A-Z]+)(\d+)/);
   const cells=days[Number(line)-4];
-  part.values[0].forEach((n,i)=>cells[{B:1,T:19}[col]+i]=n);
+  part.values[0].forEach((n,i)=>cells[{B:1,T:19,AB:27}[col]+i]=n);
  }
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
 for(let i=0;i<2;i++)await sendRows('demo','mock',withExtras,new AbortController().signal);
 assert.equal(count,1);
-console.log('PASS sold and gifted portions, no writes beyond Z, retry');
+console.log('PASS sold and gifted portions, preserve S and AA, retry');
+
+const beverages=['Trà đá','Sữa đậu nành','Pepsi','Nước sâm','Trà xanh 0 độ','Sting','Nước suối','7Up','Ô long','Trà C2','Khăn lạnh','Nước ngọt'];
+const prices=[3000,15000,15000,15000,15000,15000,12000,15000,15000,15000,3000,15000];
+const items=beverages.map((name,i)=>({name,qty:i+1,price:prices[i]}));
+const amounts=items.map(i=>i.qty*i.price);
+const total=amounts.reduce((a,b)=>a+b);
+const result=salesRow({...report,cash:total,transfer:0,total,invoices:1},[{...sale,total,discount:0,bill_items:items}]);
+assert.deepEqual(result.slice(24),[...items.map(i=>i.qty),...amounts]);
+assert.equal(result[3],total);
+console.log('PASS drinks, towels, historic soda and gross');
