@@ -81,7 +81,10 @@ const items=beverages.map((name,i)=>({name,qty:i+1,price:prices[i]}));
 const amounts=items.map(i=>i.qty*i.price);
 const total=amounts.reduce((a,b)=>a+b);
 const result=salesRow({...report,cash:total,transfer:0,total,invoices:1},[{...sale,total,discount:0,bill_items:items}]);
-assert.deepEqual(result.slice(24,48),[...items.map(i=>i.qty),...amounts]);
+assert.deepEqual(result.slice(24,48),[...items.map(i=>i.qty),...amounts.slice(0,10),amounts[11],amounts[10]]);
+assert.deepEqual(headers.slice(37,39),['Khăn lạnh','Nước ngọt']);
+assert.deepEqual(headers.slice(49,51),['Tiền Nước ngọt','Tiền Khăn lạnh']);
+assert.deepEqual(result.slice(46,48),[180000,33000]);
 assert.equal(result[3],total);
 console.log('PASS drinks, towels, historic soda and gross');
 

@@ -2,8 +2,10 @@ import type {RevenueReport} from './revenue-export';
 
 import {isTakeaway,saleName,type Sale} from './dashboard-model';
 const drinks=["Trà đá","Sữa đậu nành","Pepsi","Nước sâm","Trà xanh 0 độ","Sting","Nước suối","7Up","Ô long","Trà C2","Khăn lạnh","Nước ngọt"];
+// Quantities end with towels then soda. Revenue columns AX/AY use the opposite order.
+const revenueOrder=[...drinks.slice(0,-2),'Nước ngọt','Khăn lạnh'].map(name=>drinks.indexOf(name));
 const drinkNames=drinks.map(n=>n.toLowerCase());
-export const headers=["Ngày","Mã ngày","Thực thu POS","Hóa đơn","Món khác • gộp","Giảm giá","Quán · TT","Quán · ĐĐ","Quán · GP","Mang · TT","Mang · ĐĐ","Mang · GP","Tiền quán TT","Tiền quán ĐĐ","Tiền quán GP","Tiền mang TT","Tiền mang ĐĐ","Tiền mang GP","Kiểm tra","Riêu thêm • phần","Huyết non","Đậu hũ","Chả cá","Chả ốc","Chả ốc tặng","Giò khoanh","Kiểm tra món thêm",...drinks,...drinks.map(n=>"Tiền "+n),"Bún thêm","Cà chua thêm"];
+export const headers=["Ngày","Mã ngày","Thực thu POS","Hóa đơn","Món khác • gộp","Giảm giá","Quán · TT","Quán · ĐĐ","Quán · GP","Mang · TT","Mang · ĐĐ","Mang · GP","Tiền quán TT","Tiền quán ĐĐ","Tiền quán GP","Tiền mang TT","Tiền mang ĐĐ","Tiền mang GP","Kiểm tra","Riêu thêm • phần","Huyết non","Đậu hũ","Chả cá","Chả ốc","Chả ốc tặng","Giò khoanh","Kiểm tra món thêm",...drinks,...revenueOrder.map(i=>"Tiền "+drinks[i]),"Bún thêm","Cà chua thêm"];
 const types=['truyền thống','đầy đủ','góc phố'];
 const extras=[['riêu cua','riêu thêm','riêu cua thêm'],['huyết non','huyết thêm'],['đậu hủ','đậu hũ','đậu thêm','đậu hũ thêm','đậu hủ thêm'],['chả cá','chả cá thêm'],['chả ốc','chả ốc thêm'],['chả ốc (tặng)','chả ốc tặng'],['giò khoanh','giò heo','giò thêm'],
  ['bún thêm','canh bún thêm','bún thêm (tô)','bún lớn thêm','bún nhỏ thêm'],
@@ -48,7 +50,7 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
   }
  }
  if(ids.size!==r.invoices||total!==r.total||total+discount!==other+gross.reduce((a,b)=>a+b,0))return null;
- const row=[Number(day.replaceAll('-','')),total,ids.size,other,discount,...qty,...gross,...extra.slice(0,7),...units,...amounts,...extra.slice(7)];
+ const row=[Number(day.replaceAll('-','')),total,ids.size,other,discount,...qty,...gross,...extra.slice(0,7),...units,...revenueOrder.map(i=>amounts[i]),...extra.slice(7)];
  return row.every(n=>Number.isSafeInteger(n)&&n>=0)?row:null;
 }
 
