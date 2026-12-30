@@ -86,7 +86,7 @@ export function SheetsButton({report,prepare,disabled,onBusy}:{
    const [row]=await getRows(request.signal);
    const day=String(row[0]);
    await navigator.clipboard.writeText(row.slice(0,17).join('\t'));
-   status('Dán vào cột B ngày '+day.slice(6)+'/'+day.slice(4,6)+'/'+day.slice(0,4)+' trên tab POS. Giữ nguyên S và nhập '+row[17]+' vào T (riêu thêm). Các cột U–Z chưa được cập nhật.');
+   status('Dán vào cột B ngày '+day.slice(6)+'/'+day.slice(4,6)+'/'+day.slice(0,4)+' trên tab POS. Giữ nguyên S và nhập '+row[17]+' vào T (riêu thêm). Các cột U–BA chưa được cập nhật. Dùng đồng bộ Google Sheets để ghi đủ món thêm và nước.');
   }catch(e){status(e instanceof Error?e.message:'Không sao chép được.');}finally{setBusy(false);}
  }
  return <><button type="button" disabled={busy||disabled} onClick={sync}>Đồng bộ Google Sheets{report.days.length>1?' · '+report.days.length+' ngày':''}</button>

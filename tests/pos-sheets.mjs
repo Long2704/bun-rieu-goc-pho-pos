@@ -17,7 +17,7 @@ globalThis.fetch=async (url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  assert.match(url,/values:batchUpdate$/);
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:BA18']);
  writes++;days[14]=[46371,...data[0].values[0],'OK',...data[1].values[0],'OK',...data[2].values[0]];
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
@@ -42,7 +42,7 @@ globalThis.fetch=async(url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  calls++;
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18','POS!B20:R20','POS!T20:Z20','POS!AB20:AY20']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:BA18','POS!B20:R20','POS!T20:Z20','POS!AB20:BA20']);
  return Response.json({responses:data.map(updatedData=>({updatedData}))});
 };
 const run=()=>sendRows('demo','mock',rows,new AbortController().signal);
@@ -55,14 +55,14 @@ const extraItems=['Huyết non','Đậu hủ','Chả cá','Chả ốc','Chả �
  .map((name,i)=>({name,price:0,qty:i+1}));
 const withExtras=dailyRows(batch,[{...bills[0],bill_items:[...bills[0].bill_items,...extraItems]},...bills.slice(1)]);
 assert.deepEqual(withExtras[0].slice(17,24),[1,1,2,3,4,5,6]);
-assert.equal(headers.length,51);
+assert.equal(headers.length,53);
 assert.equal(withExtras.length,2);
 let count=0;
 
 globalThis.fetch=async(url,options)=>{
  if(!options.method)return Response.json({values:[headers,...days]});
  const {data}=JSON.parse(options.body);
- assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:AY18','POS!B20:R20','POS!T20:Z20','POS!AB20:AY20']);
+ assert.deepEqual(data.map(d=>d.range),['POS!B18:R18','POS!T18:Z18','POS!AB18:BA18','POS!B20:R20','POS!T20:Z20','POS!AB20:BA20']);
  count++;
  for(const part of data){
   const [,col,line]=part.range.match(/!([A-Z]+)(\d+)/);
@@ -81,6 +81,16 @@ const items=beverages.map((name,i)=>({name,qty:i+1,price:prices[i]}));
 const amounts=items.map(i=>i.qty*i.price);
 const total=amounts.reduce((a,b)=>a+b);
 const result=salesRow({...report,cash:total,transfer:0,total,invoices:1},[{...sale,total,discount:0,bill_items:items}]);
-assert.deepEqual(result.slice(24),[...items.map(i=>i.qty),...amounts]);
+assert.deepEqual(result.slice(24,48),[...items.map(i=>i.qty),...amounts]);
 assert.equal(result[3],total);
 console.log('PASS drinks, towels, historic soda and gross');
+
+assert.deepEqual(headers.slice(51),['Bún thêm','Cà chua thêm']);
+assert.deepEqual(result.slice(48),[0,0]);
+const sides=['Bún thêm','Canh bún thêm','Bún thêm (tô)',' CÀ  CHUA THÊM ','Cà thêm'].map((name,i)=>({name,price:10000,qty:i+1}));
+const mixed=salesRow({...report,total:total+150000,cash:total+150000,transfer:0,invoices:1},[{...sale,total:total+150000,discount:0,bill_items:[...items,...sides]}]);
+assert.deepEqual(mixed.slice(48),[6,9]);
+assert.equal(mixed[3],total+150000);
+assert.deepEqual(mixed.slice(24,48),result.slice(24,48));
+assert.deepEqual(mixed.slice(5,17),result.slice(5,17));
+console.log('PASS AZ/BA aliases and unchanged revenue allocation');
