@@ -47,7 +47,7 @@ export function ComboPicker({p,done}:{p:ComboProps;done:()=>void}){
  {group(bowls,food,setFood)}
  <b>Chọn nước</b>{group(drinks,water,setWater)}
  {[b,d].map(x=>x&&<label key={x.id}>Ghi chú chung
- <input aria-label={`Ghi chú chung cho ${x.name}`} placeholder={d ? x.name : undefined} maxLength={350} disabled={p.disabled} value={edits[x.id]??plain(p.notes[x.id])} onChange={e=>setEdits({...edits,[x.id]:e.target.value})}/></label>)}
+ <textarea rows={3} aria-label={`Ghi chú chung cho ${x.name}`} placeholder={d ? x.name : undefined} maxLength={350} disabled={p.disabled} value={edits[x.id]??plain(p.notes[x.id])} onChange={e=>setEdits({...edits,[x.id]:e.target.value})}/></label>)}
  <div className="gp-combo-qty"><button onClick={()=>setQ(Math.max(1,q-1))}>−</button><b>{q} phần</b><button onClick={()=>setQ(Math.min(99,q+1))}>+</button></div>
  <button className="primary" disabled={p.disabled||!b||!d||over} onClick={()=>{if(b&&d){applyPair({...p,onNote:(id,n)=>p.onNote(id,mark(edits[id]??n,tagged(n)))},b,d,q,true);done()}}}>{over?'Tối đa 99 mỗi món':'Thêm combo · '+formatMoney(69000*q)}</button>
  </div>

@@ -28,6 +28,16 @@ try{
  await page.locator('.gp-picker').getByText('7Up',{exact:true}).click()
  assert.deepEqual(await page.locator(".gp-picker label").allInnerTexts().then(a=>a.map(x=>x.trim())),["Ghi chú chung","Ghi chú chung"])
  assert.ok(await page.locator(".gp-combo-qty").evaluate(el=>{const a=el.firstElementChild.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return Math.abs(a.left+b.right-p.left-p.right)<2}))
+ const notes=['Ít bún\nKhông hành','Ít đá\nLy riêng']
+ for(const [i,text] of notes.entries()){
+  const field=page.locator('.gp-picker textarea').nth(i)
+  const [first,last]=text.split('\n')
+  await field.fill(first)
+  await field.press('End')
+  await field.press('Enter')
+  await field.pressSequentially(last)
+  assert.equal(await field.inputValue(),text)
+ }
  await page.locator('.gp-picker .primary').click()
  await view()
  await page.locator('[data-selection-item]').nth(1).waitFor()
@@ -38,5 +48,6 @@ try{
  await page.locator('.table-card').waitFor()
  assert.equal(saves.length,1);assert.equal(notifications.length,1)
  assert.equal(saves[0].p_items.length,2)
+ assert.deepEqual(saves[0].p_items.map(item=>item.note),notes.map(text=>text+'\n[Combo 69K x1]'))
  console.log('PASS persisted combo after reload, one save and one notification')
 }finally{await browser.close()}
