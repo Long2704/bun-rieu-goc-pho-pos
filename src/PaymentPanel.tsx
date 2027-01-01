@@ -10,9 +10,9 @@ import './payment.css';
 type Bill={service_label?:string;id:string;invoice_no:number;table_no:number;bill_no:number;gross:number;discount:number;total:number;method:string;cash_received:number|null;change_due:number;paid_at:string;bill_items:{id:string;name:string;price:number;qty:number;note:string;is_takeaway?:boolean|null}[]};
 type Attempt={tableName?:string;requestId:string;sessionId:string;tableId:number;itemIds:string[];method:'cash'|'transfer';discountType:'amount'|'percent';discountValue:number;cash:number|null;gross:number;discount:number;total:number;items:OrderLine[];billNo?:number;billId?:string};
 export type PaymentHandle={open:(billNo?:number)=>void};
-type Props={onConfirmed?:(paid:Pick<Attempt,'sessionId'|'tableId'|'itemIds'>)=>boolean;onClosePaid?:(sessionId:string,tableId:number)=>void;onPendingAmount?:(amount:{total:number;tableId:number}|null)=>void;compact?:boolean;onReady?:(ready:boolean)=>void;userId:string;table:{id:number;name:string}|null;sessions:TableSession[];canPay:boolean;canDiscount:boolean;hasDraft:boolean;onPending:(value:boolean)=>void;onPaid:()=>Promise<void>;receiptRequest?:{id:string;key:number}|null;onReceiptError?:(message:string)=>void};
+type Props={manualAllowed:boolean;onConfirmed?:(paid:Pick<Attempt,'sessionId'|'tableId'|'itemIds'>)=>boolean;onClosePaid?:(sessionId:string,tableId:number)=>void;onPendingAmount?:(amount:{total:number;tableId:number}|null)=>void;compact?:boolean;onReady?:(ready:boolean)=>void;userId:string;table:{id:number;name:string}|null;sessions:TableSession[];canPay:boolean;canDiscount:boolean;hasDraft:boolean;onPending:(value:boolean)=>void;onPaid:()=>Promise<void>;receiptRequest?:{id:string;key:number}|null;onReceiptError?:(message:string)=>void};
 function integer(raw:string){const text=raw.trim();if(!/^\d+$/.test(text))return null;const n=Number(text);return Number.isSafeInteger(n)?n:null;}
-const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compact=false,onReady,onPendingAmount,userId,table,sessions,canPay,canDiscount,hasDraft,onPending,onPaid,onConfirmed,onClosePaid,receiptRequest,onReceiptError},ref){
+const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({manualAllowed,compact=false,onReady,onPendingAmount,userId,table,sessions,canPay,canDiscount,hasDraft,onPending,onPaid,onConfirmed,onClosePaid,receiptRequest,onReceiptError},ref){
  const key=`goc-pho-payment-v1:${userId}`;
  const [pending,setPending]=useState<Attempt|null>(null),[storageError,setStorageError]=useState(false);
  const [draft,setDraft]=useState<{sessionId:string;tableId:number;tableName?:string;billNo:number;items:OrderLine[]}|null>(null);
@@ -33,19 +33,27 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
  const lines=pending?.items??draft?.items??[];
  const gross=lines.reduce((s,i)=>s+i.price*i.qty,0);
  const promo=combo(lines);
- const discount=pending?.discount??promo.discount;
+ const [unit,setUnit]=useState<'amount'|'percent'>('percent');
+ const [raw,setRaw]=useState('');
+ const base=Math.max(0,gross-promo.pairs*73000);
+ const manualEnabled=manualAllowed&&canDiscount&&!pending&&!!draft&&base>0;
+ const value=manualEnabled&&raw!==''?integer(raw):0;
+ const invalid=value===null||value>(unit==='percent'?100:base);
+ const manual=invalid?0:unit==='percent'?Math.round(base*value/100):value;
+ const discount=pending?.discount??(promo.discount+manual);
+ function clearDiscount(){setRaw('');setUnit('percent');}
  const total=pending?.total??(gross-discount);
  const thousands=integer(cash);
  const enteredCash=cash===''?total:thousands===null?null:thousands*1000;
  const cashNumber=enteredCash!==null && Number.isSafeInteger(enteredCash)?Math.max(total,enteredCash):null;
  const suggestions=[50000,100000,200000,500000].filter(value=>value>total).slice(0,3);
- const valid=(!discount||canDiscount)&&Number.isSafeInteger(total)&&total>=0&&(method==='transfer'||(cashNumber!==null&&cashNumber>=total));
+ const valid=!invalid&&(!discount||canDiscount)&&Number.isSafeInteger(total)&&total>=0&&(method==='transfer'||(cashNumber!==null&&cashNumber>=total));
  const current=table?sessions.find(s=>s.table_id===table.id):undefined;
  const unpaid=current?.orders.flatMap(o=>o.order_items).filter(i=>!i.paid&&!i.cancelled_at)??[];
  const billNumbers=[...new Set(unpaid.map(i=>i.bill_no??1))].sort((a,b)=>a-b);
  const billNo=current&&chosen?.sessionId===current.id&&billNumbers.includes(chosen.billNo)?chosen.billNo:billNumbers[0]??1;
  const payable=unpaid.filter(i=>(i.bill_no??1)===billNo);
- function start(requestedBill?:number){paidContext.current=null;const nextBill=requestedBill??billNo,items=unpaid.filter(i=>(i.bill_no??1)===nextBill);if(!current||!table||hasDraft||pending||!items.length)return;setChosen({sessionId:current.id,billNo:nextBill});setDraft({sessionId:current.id,tableId:table.id,tableName:table.name,billNo:nextBill,items:items.map(i=>({...i}))});setCash('');setMethod('cash');setError('');setReceipt(null);setOpen(true);}
+ function start(requestedBill?:number){paidContext.current=null;const nextBill=requestedBill??billNo,items=unpaid.filter(i=>(i.bill_no??1)===nextBill);if(!current||!table||hasDraft||pending||!items.length)return;clearDiscount();setChosen({sessionId:current.id,billNo:nextBill});setDraft({sessionId:current.id,tableId:table.id,tableName:table.name,billNo:nextBill,items:items.map(i=>({...i}))});setCash('');setMethod('cash');setError('');setReceipt(null);setOpen(true);}
  useImperativeHandle(ref,()=>({open:(requestedBill)=>{if(pending){setReceipt(null);setOpen(true);void pay();}else start(requestedBill);}}));
  useEffect(()=>{onReady?.(canPay&&!storageError&&!busy&&(!!pending||!!current&&payable.length>0&&!hasDraft));},[canPay,current?.id,payable.length,hasDraft,!!pending,storageError,busy,onReady]);
  async function loadReceipt(id:string){
@@ -106,9 +114,22 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
  <header className="payment-header"><div><h2 id="payment-dialog-title">{receipt?'Hóa đơn đã thanh toán':`Thanh toán ${pending?.tableName??draft?.tableName??table?.name??placeLabel(pending?.tableId??draft?.tableId??table?.id??0)}`}</h2>{!receipt&&(pending||draft)&&<p>Bill {pending?.billNo??draft?.billNo??1}</p>}</div><button type="button" disabled={busy} onClick={close}>Đóng</button></header>
  {receipt?<div className="payment-body"><div className="receipt"><h2>Bún Riêu Góc Phố</h2><p>Hóa đơn #{receipt.invoice_no} · {receipt.service_label||placeLabel(receipt.table_no)} · Bill {receipt.bill_no??1}</p><p>{new Date(receipt.paid_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p><ul>{receipt.bill_items.map(i=><li key={i.id}><div className="order-heading"><span>{i.qty} × {i.name} <TakeawayBadge takeaway={i.is_takeaway}/></span><span>{money(i.price*i.qty)}</span></div>{i.note&&<p className="item-note">{i.note}</p>}</li>)}</ul>{receipt.discount>0&&<><p>Tạm tính: {money(receipt.gross)}</p><p>Giảm giá: {money(receipt.discount)}</p></>}<h3>Tổng thanh toán: {money(receipt.total)}</h3><p>{receipt.method==='cash'?'Tiền mặt':'Chuyển khoản'}</p>{receipt.method==='cash'&&<><p>Khách đưa: {money(receipt.cash_received??0)}</p><p>Tiền thối: {money(receipt.change_due)}</p></>}<p>Cảm ơn quý khách!</p></div></div>:<>
  <div className="payment-body">
- {compact&&draft&&!pending&&billNumbers.length>1&&current?.id===draft.sessionId&&<label className="payment-bill-choice">Bill thanh toán<select aria-label="Bill thanh toán" value={draft.billNo} disabled={busy} onChange={e=>{const next=Number(e.target.value),items=unpaid.filter(i=>(i.bill_no??1)===next).map(i=>({...i}));setChosen({sessionId:current.id,billNo:next});setDraft({...draft,billNo:next,items});setCash('');}}>{billNumbers.map(no=><option key={no} value={no}>Bill {no} · {money(unpaid.filter(i=>(i.bill_no??1)===no).reduce((sum,i)=>sum+i.price*i.qty,0))}</option>)}</select></label>}
+ {compact&&draft&&!pending&&billNumbers.length>1&&current?.id===draft.sessionId&&<label className="payment-bill-choice">Bill thanh toán<select aria-label="Bill thanh toán" value={draft.billNo} disabled={busy} onChange={e=>{const next=Number(e.target.value),items=unpaid.filter(i=>(i.bill_no??1)===next).map(i=>({...i}));clearDiscount();setChosen({sessionId:current.id,billNo:next});setDraft({...draft,billNo:next,items});setCash('');}}>{billNumbers.map(no=><option key={no} value={no}>Bill {no} · {money(unpaid.filter(i=>(i.bill_no??1)===no).reduce((sum,i)=>sum+i.price*i.qty,0))}</option>)}</select></label>}
  {(pending||draft)&&<details className="payment-items" open><summary><span>Chi tiết món</span><span>{lines.reduce((sum,item)=>sum+item.qty,0)} món</span></summary><ul>{lines.map(i=><li key={i.id}><div><span>{i.qty} × {i.name} <TakeawayBadge takeaway={i.is_takeaway}/></span><strong>{money(i.price*i.qty)}</strong></div>{i.note&&<p>{i.note}</p>}</li>)}</ul></details>}
- <section className="payment-amount" aria-label="Số tiền cần thanh toán"><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}{!pending&&discount>0&&<small>Combo Truyền thống × {promo.pairs} · giảm {money(discount)}</small>}{!pending&&promo.unpaired>0&&<small>Combo thiếu tô hoặc nước cùng bill. Phần thiếu cặp tính giá lẻ.</small>}{!pending&&discount>0&&!canDiscount&&<small role="alert">Cần thu ngân có quyền giảm giá để thu bill combo.</small>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
+ {manualEnabled&&<details className="manual-rebate" key={draft.billNo}>
+  <summary>Giảm giá thủ công{manual>0?' · −'+money(manual):''}</summary>
+  <small>{promo.pairs?'Chỉ áp dụng cho món lẻ':'Tạm tính'} · {money(base)}</small>
+  <div>
+   <select aria-label="Kiểu giảm giá" disabled={busy} value={unit} onChange={e=>{setUnit(e.target.value==='amount'?'amount':'percent');setRaw('')}}>
+    <option value="percent">Phần trăm (%)</option><option value="amount">Số tiền (đ)</option>
+   </select>
+   <input disabled={busy} aria-label={unit==='percent'?'Tỷ lệ giảm':'Số tiền giảm (đồng)'} inputMode="numeric" autoComplete="off" placeholder={unit==='percent'?'VD 10':'VD 10000'} value={raw} onChange={e=>setRaw(e.target.value)} aria-invalid={invalid}/>
+  </div>
+  <div>{(unit==='percent'?[5,10,15]:[5000,10000,20000]).map(n=><button type="button" key={n} disabled={busy||(unit==='amount'&&n>base)} aria-pressed={raw===String(n)} onClick={()=>setRaw(String(n))}>{unit==='percent'?n+'%':money(n)}</button>)}
+   <button type="button" disabled={busy} onClick={()=>setRaw('')}>Xóa</button></div>
+  {invalid&&<p role="alert" className="payment-input-error">Nhập số nguyên từ 0 đến {unit==='percent'?'100%':money(base)}.</p>}
+ </details>}
+ <section className="payment-amount"  aria-label="Số tiền cần thanh toán"><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}{!pending&&promo.discount>0&&<small>Combo Truyền thống × {promo.pairs} · giảm {money(promo.discount)}</small>}{!pending&&manual>0&&<small>Giảm thủ công {unit==='percent'?value+'% ':''}· −{money(manual)}</small>}{invalid&&<small role="alert">Kiểm tra lại giảm giá thủ công trước khi thu tiền.</small>}{!pending&&promo.unpaired>0&&<small>Combo thiếu tô hoặc nước cùng bill. Phần thiếu cặp tính giá lẻ.</small>}{!pending&&discount>0&&!canDiscount&&<small role="alert">Cần thu ngân có quyền giảm giá để thu bill combo.</small>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
  {(pending||draft)&&<form id="payment-confirm-form" className="payment-form" onSubmit={e=>{e.preventDefault();void pay();}}><fieldset disabled={!!pending||busy}>
  <div className="payment-methods" role="group" aria-label="Hình thức thanh toán"><button type="button" aria-pressed={method==='cash'} onClick={()=>setMethod('cash')}>Tiền mặt</button><button type="button" aria-pressed={method==='transfer'} onClick={()=>setMethod('transfer')}>Chuyển khoản</button></div>
  {method==='cash'?<><label className="payment-cash-label" htmlFor="payment-cash">Tiền khách đưa (nghìn đồng, tùy chọn)</label><div className="payment-cash-input"><input id="payment-cash" inputMode="numeric" autoComplete="off" placeholder="Đủ tiền" value={cash} onFocus={e=>e.currentTarget.select()} onChange={e=>setCash(e.target.value)}/><span aria-hidden="true">{cash?'.000đ':''}</span></div>

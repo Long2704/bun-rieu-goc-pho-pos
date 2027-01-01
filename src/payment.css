@@ -78,3 +78,10 @@
 
 .payment-sheet .payment-cash-input input {width:100%;box-sizing:border-box;padding-right:72px}
 .payment-sheet .payment-cash-input>span {font-size:20px;font-weight:650}
+
+.payment-sheet .manual-rebate{margin:10px 0;padding:10px 12px;background:#fff7ed;border:1px solid #ecd5c0;border-radius:12px;color:#54270f}
+.payment-sheet .manual-rebate summary{cursor:pointer;font-size:14px;font-weight:650}
+.payment-sheet .manual-rebate>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.payment-sheet .manual-rebate :is(input,select,button){width:auto;min-width:0;min-height:40px;background:white;color:#54270f;border:1px solid #dec2ad;border-radius:8px;padding:6px;font-size:14px;flex:1 1 auto}
+.payment-sheet .manual-rebate input{flex:1 1 85px;width:85px;font-size:16px}
+.payment-sheet .manual-rebate button[aria-pressed=true]{background:#b84206;color:white}

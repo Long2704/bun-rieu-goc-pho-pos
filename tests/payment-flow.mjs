@@ -52,7 +52,21 @@ async function tableActions(){const control=page.locator('.table-operations');if
 await page.goto(process.env.POS_TEST_URL||'http://localhost:5173');await page.getByLabel('Tên đăng nhập',{exact:true}).fill('test@example.com');await page.getByLabel('Mật khẩu',{exact:true}).fill('fake-test-password');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
 await page.getByRole('button',{name:/^Bàn 1 /}).click();await page.getByRole('button',{name:'Thanh toán',exact:true}).click();
 let dialog=page.getByRole('dialog');await dialog.waitFor();
-assert.equal(await dialog.getByLabel('Giảm giá',{exact:true}).count(),0);await dialog.getByLabel(/Tiền khách đưa/).fill('50');
+const rebate=dialog.locator('.manual-rebate');
+await rebate.locator('summary').click();
+await rebate.getByText('10%',{exact:true}).click();
+assert.match(await dialog.locator('.payment-amount>strong').innerText(),/54\.900/);
+await rebate.locator('input').fill('101');
+assert.ok(await dialog.locator('button[type=submit]').isDisabled());
+await rebate.locator('select').selectOption('amount');
+await rebate.locator('input').fill('61001');
+assert.ok(await dialog.locator('button[type=submit]').isDisabled());
+await rebate.locator('input').fill('10000');
+assert.match(await dialog.locator('.payment-amount>strong').innerText(),/51\.000/);
+assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+await rebate.getByText('Xóa',{exact:true}).click();
+await rebate.locator('summary').click();
+await dialog.getByLabel(/Tiền khách đưa/).fill('50');
 assert.equal(await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).isEnabled(),true);
 await dialog.getByLabel(/Tiền khách đưa/).fill('100');assert.match(await dialog.innerText(),/39\.000đ/);
 await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).click();
@@ -126,5 +140,5 @@ assert.equal(attempts.length,count+1,'reconciliation retry never re-submits the 
 assert.equal(await page.evaluate(()=>localStorage.getItem('goc-pho-payment-v1:payment-test-user')),null);
 console.log('PASS retained scroll, partial bill, read failure after confirmation, no duplicate payment');
 assert.deepEqual(errors,[]);
-console.log('PASS: cash validation, no discount entry, change, persisted retry after lost payment response, no duplicate invoice, transfer without fetching receipts, stale-item rejection, kitchen retains paid orders, empty table, recent receipts, manual receipt history retained without print, mobile width, service can pay without finance administration. All network mocked; no live payments.');
+console.log('PASS: cash validation, manual discount controls, change, persisted retry after lost payment response, no duplicate invoice, transfer without fetching receipts, stale-item rejection, kitchen retains paid orders, empty table, recent receipts, manual receipt history retained without print, mobile width, service can pay without finance administration. All network mocked; no live payments.');
 }finally{await browser.close();}
