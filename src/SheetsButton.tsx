@@ -73,7 +73,7 @@ export function SheetsButton({report,prepare,disabled,onBusy}:{
      try{
       const rows=await getRows(request.signal);
       const skipped=report.days.length-rows.length;
-      const message=await sendRows(id,res.access_token,rows,request.signal)+(skipped?' Bỏ qua '+skipped+' ngày không có hóa đơn.':'');
+      const message='POS + Combo 69K · '+await sendRows(id,res.access_token,rows,request.signal)+(skipped?' Bỏ qua '+skipped+' ngày không có hóa đơn.':'');
       if(!request.signal.aborted){status(message);setBusy(false);}}
      catch(e){fail(e instanceof Error?e.message:'Kiểm tra lại trang POS.');}
     }

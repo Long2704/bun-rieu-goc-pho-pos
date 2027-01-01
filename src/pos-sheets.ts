@@ -1,6 +1,36 @@
 import type {RevenueReport} from './revenue-export';
 
 import {isTakeaway,saleName,type Sale} from './dashboard-model';
+import {comboDrinks,eligible,tagged,savings} from './combo';
+
+export const comboHeaders=['Ngày','Bún riêu','Canh bún',...comboDrinks,'Mang về','Giảm khác','Tô TT POS'];
+export function comboRow(sales:Sale[],traditional:number){
+ const counts=Array<number>(2+comboDrinks.length).fill(0);
+ let takeaway=0,other=0;
+ for(const sale of sales){
+  let bowls=0,drinks=0;
+  for(const item of sale.bill_items){
+   const qty=Math.min(item.qty,tagged(item.note??''));
+   if(!qty)continue;
+   const kind=eligible(item);
+   const name=item.name.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+   if(kind==='bowl'){
+    counts[name.startsWith('bún')?0:1]+=qty;
+    bowls+=qty;
+    if(item.is_takeaway??isTakeaway(saleName(sale)))takeaway+=qty;
+   }else if(kind==='drink'){
+    counts[2+comboDrinks.findIndex(d=>d.toLowerCase()===name)]+=qty;
+    drinks+=qty;
+   }
+  }
+  const promotion=savings*bowls;
+  if(bowls!==drinks||promotion>sale.discount)
+   throw Error('Combo 69K lệch số tô, nước hoặc giảm giá trên hóa đơn '+sale.id+'. Kiểm tra trước khi đồng bộ.');
+  other+=sale.discount-promotion;
+ }
+ return [...counts,takeaway,other,traditional];
+}
+
 const drinks=["Trà đá","Sữa đậu nành","Pepsi","Nước sâm","Trà xanh 0 độ","Sting","Nước suối","7Up","Ô long","Trà C2","Khăn lạnh","Nước ngọt"];
 // Quantities end with towels then soda. Revenue columns AX/AY use the opposite order.
 const revenueOrder=[...drinks.slice(0,-2),'Nước ngọt','Khăn lạnh'].map(name=>drinks.indexOf(name));
@@ -54,7 +84,7 @@ export function salesRow(r:RevenueReport,sales:Sale[]){
  return row.every(n=>Number.isSafeInteger(n)&&n>=0)?row:null;
 }
 
-export function dailyRows(report:RevenueReport,sales:Sale[]){
+export function dailyRows(report:RevenueReport,sales:Sale[],withCombo=false){
  if(!report.from.endsWith('T00:00:00')||!report.to.endsWith('T23:59:59'))throw Error('Chọn trọn ngày từ 00:00:00 đến 23:59:59.');
  const byDay=new Map<string,Sale[]>();
  const ids=new Set<string>();
@@ -73,7 +103,7 @@ export function dailyRows(report:RevenueReport,sales:Sale[]){
   const row=salesRow({...report,...d,from:d.day+'T00:00:00',to:d.day+'T23:59:59'},list);
   if(!row||row[4]!==d.discount||list.reduce((n,b)=>n+(b.method==='cash'?b.total:0),0)!==d.cash)
    throw Error('Lệch số liệu ngày '+d.day+'. Hãy tải lại báo cáo.');
-  if(d.invoices>0)rows.push(row);
+  if(d.invoices>0)rows.push(withCombo?[...row,...comboRow(list,row[5]+row[8])]:row);
  }
  if(rows.reduce((n,r)=>n+r[2],0)!==report.invoices||rows.reduce((n,r)=>n+r[1],0)!==report.total)throw Error('Tổng kỳ không khớp.');
  return rows;
@@ -85,14 +115,23 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
 
  const root='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'/values/';
  const auth={Authorization:'Bearer '+token};
- const check=await fetch(root+'POS!A3:BA368?valueRenderOption=UNFORMATTED_VALUE',{headers:auth,signal});
+ const width=headers.length-3;
+ const withCombo=rows[0].length===width+comboHeaders.length-1;
+ const endpoint=withCombo?root.slice(0,-1)+":batchGet?ranges=POS!A3:BA368&ranges="+encodeURIComponent("'Combo 69K'!K19:X355")+"&":root+"POS!A3:BA368?";
+ const check=await fetch(endpoint+'valueRenderOption=UNFORMATTED_VALUE',{headers:auth,signal});
  if(!check.ok)throw Error('Không đọc được trang POS. Kiểm tra quyền Google.');
- const [head,...days]=(await check.json()).values as unknown[][];
+ const payload=await check.json();
+ const [pos,combo]=withCombo?payload.valueRanges:[payload];
+ const [head,...days]=pos.values as unknown[][];
+ const [labels,...history]=(combo?.values??[]) as unknown[][];
+ if(withCombo&&comboHeaders.some((v,i)=>labels?.[i]!==v))throw Error('Kiểm tra tiêu đề Combo 69K ở K19:X19.');
  if(!head||headers.some((v,i)=>head[i]!==v))throw Error('Các cột POS không đúng mẫu.');
  const data:{range:string;values:number[][]}[]=[];
  const changed:string[]=[];
  let updates=0;
- for(const row of rows){
+ for(const full of rows){
+ if(full.length!==rows[0].length||(!withCombo&&full.length!==width))throw Error('Thiếu dữ liệu combo.');
+ const row=full.slice(0,width);
  const s=String(row[0]),serial=Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z')/86400000+25569;
  const matches=days.filter(d=>d[0]===serial);
  if(matches.length!==1)throw Error('Ngày '+s+' không có trong sổ hoặc bị trùng. Chưa ghi dữ liệu.');
@@ -100,8 +139,19 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
  if(current[1]!=null&&current[1]!==''&&current[1]!==row[0])throw Error('Mã ngày sai. Đã dừng đồng bộ.');
  if(row.length!==headers.length-3||!row[2])throw Error('Sai cấu trúc dữ liệu đồng bộ.');
  const stored=[...current.slice(1,18),...current.slice(19,26),...current.slice(27,headers.length)];
- if(stored.length===row.length&&row.every((v,i)=>stored[i]===v))continue;
- if(stored.some(v=>v!=null&&v!==''))changed.push(s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4));
+ const posSame=stored.length===row.length&&row.every((v,i)=>stored[i]===v);
+ let comboChanged=false;
+ if(withCombo){
+  const existing=history.filter(d=>d[0]===serial);
+  if(existing.length!==1)throw Error('Ngày '+s+' thiếu hoặc trùng trên Combo 69K.');
+  const values=full.slice(width),target=existing[0],n=history.indexOf(target)+20;
+  if(values.some((v,i)=>v!==target[i+1])){
+   comboChanged=target.slice(1).some(v=>v!=null&&v!=='');
+   data.push({range:"'Combo 69K'!L"+n+":X"+n,values:[values]});
+  }else if(posSame)continue;
+ }else if(posSame)continue;
+ if(comboChanged||!posSame&&stored.some(v=>v!=null&&v!==''))changed.push(s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4));
+ if(posSame){updates++;continue;}
  data.push({range:'POS!B'+line+':R'+line,values:[row.slice(0,17)]});
  data.push({range:'POS!T'+line+':Z'+line,values:[row.slice(17,24)]});
  data.push({range:'POS!AB'+line+':BA'+line,values:[row.slice(24)]});

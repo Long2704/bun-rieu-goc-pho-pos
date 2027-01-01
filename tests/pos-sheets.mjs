@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 const bundle=await build({entryPoints:['src/pos-sheets.ts'],bundle:true,write:false,format:'esm'});
-const {headers,salesRow,sendRows,dailyRows}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {comboHeaders,comboRow,headers,salesRow,sendRows,dailyRows}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const report={from:'2026-12-15T00:00:00',to:'2026-12-15T23:59:59',cash:100000,transfer:40000,total:140000,invoices:2,products_complete:true,products:[{name:'Bún riêu truyền thống',qty:2},{name:'Riêu cua',qty:1}]};
 const sale={id:'1',table_no:1,paid_at:'2026-12-14T17:00:00Z',total:115000,discount:1000,bill_items:[{name:'Bún riêu truyền thống',qty:1,price:58000},{name:'Canh bún truyền thống',qty:1,price:58000,is_takeaway:true}]};
 const sales=[sale,{...sale,id:'2',total:25000,discount:0,bill_items:[{name:'Riêu cua',qty:1,price:25000}]},{...sale,paid_at:'2026-12-14T16:59:59Z'}];
@@ -97,3 +97,30 @@ assert.equal(mixed[3],total+150000);
 assert.deepEqual(mixed.slice(24,48),result.slice(24,48));
 assert.deepEqual(mixed.slice(5,17),result.slice(5,17));
 console.log('PASS AZ/BA aliases and unchanged revenue allocation');
+const taggedBill={...sale,method:'cash',discount:9000,total:122000,bill_items:[
+ {...sale.bill_items[0],note:'Ít bún\n[Combo 69K x1]',is_takeaway:true},
+ {name:'Nước sâm',price:15000,qty:1,note:'[Combo 69K x1]'},sale.bill_items[1]]};
+const breakdown=comboRow([taggedBill],2);
+assert.deepEqual(breakdown,[1,0,0,0,0,0,0,0,1,0,1,5000,2]);
+assert.equal(comboRow([{...taggedBill,bill_items:taggedBill.bill_items.map(i=>({...i,note:null}))}],2)[11],9000);
+assert.throws(()=>comboRow([{...taggedBill,discount:0}],2),/Combo/);
+const synced=dailyRows({...report,total:122000,invoices:1,days:[{day:'2026-12-15',invoices:1,total:122000,cash:122000,transfer:0,discount:9000}]},[taggedBill],true);
+assert.deepEqual(synced[0].slice(50),breakdown);
+let posDay=[46371],comboDay=[46371],batches=0;
+globalThis.fetch=async(url,options)=>{
+ if(!options.method){
+  assert.deepEqual(new URL(url).searchParams.getAll('ranges'),['POS!A3:BA368',"'Combo 69K'!K19:X355"]);
+  return Response.json({valueRanges:[{values:[headers,posDay]},{values:[comboHeaders,comboDay]}]});
+ }
+ const {data}=JSON.parse(options.body);
+ assert.equal(data.length,batches===0?4:1);
+ assert.equal(data[0].range,"'Combo 69K'!L20:X20");
+ comboDay=[46371,...data[0].values[0]];
+ if(!batches)posDay=[46371,...data[1].values[0],'OK',...data[2].values[0],'OK',...data[3].values[0]];
+ batches++;
+ return Response.json({responses:data.map(updatedData=>({updatedData}))});
+};
+const syncBoth=()=>sendRows('demo','mock',synced,new AbortController().signal);
+await syncBoth();await syncBoth();assert.equal(batches,1);
+comboDay=[46371];await syncBoth();assert.equal(batches,2);
+console.log('PASS combo pairing, discounts, single batch, retry and combo-only backfill');

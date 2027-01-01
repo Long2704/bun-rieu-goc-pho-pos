@@ -1,7 +1,7 @@
 import type {RevenueDay,RevenueReport,RevenueSlot} from './revenue-export';
 export type TimeBand={start:string;end:string};
 export const defaultBands:TimeBand[]=[['06:00','09:00'],['09:00','11:00'],['11:00','13:00'],['13:00','15:00'],['15:00','17:00'],['17:00','19:00'],['19:00','22:00']].map(([start,end])=>({start,end}));
-export type Sale={id:string;session_id:string;table_no:number;service_label?:string|null;paid_at:string;gross:number;discount:number;total:number;method:string;bill_items:{name:string;qty:number;price:number;category?:string;is_takeaway?:boolean|null}[]};
+export type Sale={id:string;session_id:string;table_no:number;service_label?:string|null;paid_at:string;gross:number;discount:number;total:number;method:string;bill_items:{name:string;qty:number;price:number;category?:string;is_takeaway?:boolean|null;note?:string|null}[]};
 export type TableSale={table_id:number;name:string;invoices:number;visits:number;qty:number;total:number};
 type DashboardSlot=RevenueSlot&{main_qty:number};
 export type DashboardReport=Omit<RevenueReport,'slots'>&{slots:DashboardSlot[];visits:number;table_sales:TableSale[];filter_label:string;slot_rules:string};
