@@ -1,3 +1,4 @@
+import {combo} from './combo';
 import {TakeawayBadge} from './ItemTakeaway';
 import {placeLabel} from './order-model';
 import {forwardRef,useEffect,useLayoutEffect,useImperativeHandle,useRef,useState} from 'react';
@@ -31,12 +32,14 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
  useEffect(()=>{if(!busy&&!pending&&!open&&paidContext.current){const paid=paidContext.current;paidContext.current=null;onClosePaid?.(paid.sessionId,paid.tableId);}},[busy,pending,open,onClosePaid]);
  const lines=pending?.items??draft?.items??[];
  const gross=lines.reduce((s,i)=>s+i.price*i.qty,0);
- const total=pending?.total??gross;
+ const promo=combo(lines);
+ const discount=pending?.discount??promo.discount;
+ const total=pending?.total??(gross-discount);
  const thousands=integer(cash);
  const enteredCash=cash===''?total:thousands===null?null:thousands*1000;
  const cashNumber=enteredCash!==null && Number.isSafeInteger(enteredCash)?Math.max(total,enteredCash):null;
  const suggestions=[50000,100000,200000,500000].filter(value=>value>total).slice(0,3);
- const valid=Number.isSafeInteger(total)&&total>=0&&(method==='transfer'||(cashNumber!==null&&cashNumber>=total));
+ const valid=(!discount||canDiscount)&&Number.isSafeInteger(total)&&total>=0&&(method==='transfer'||(cashNumber!==null&&cashNumber>=total));
  const current=table?sessions.find(s=>s.table_id===table.id):undefined;
  const unpaid=current?.orders.flatMap(o=>o.order_items).filter(i=>!i.paid&&!i.cancelled_at)??[];
  const billNumbers=[...new Set(unpaid.map(i=>i.bill_no??1))].sort((a,b)=>a-b);
@@ -57,7 +60,7 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
   if(attempt&&!attempt.billId&&attempt.discountValue>0&&!canDiscount){setError('Yêu cầu chờ có giảm giá. Liên hệ Bún Riêu Góc Phố để đối chiếu; không tạo thanh toán mới.');return;}
   if(!attempt){
    if(!draft||!valid)return;
-   attempt={requestId:crypto.randomUUID(),sessionId:draft.sessionId,tableId:draft.tableId,tableName:draft.tableName,billNo:draft.billNo,itemIds:lines.map(i=>i.id),items:lines,method,discountType:'amount',discountValue:0,cash:method==='cash'?cashNumber:null,gross,discount:0,total};
+   attempt={requestId:crypto.randomUUID(),sessionId:draft.sessionId,tableId:draft.tableId,tableName:draft.tableName,billNo:draft.billNo,itemIds:lines.map(i=>i.id),items:lines,method,discountType:'amount',discountValue:discount,cash:method==='cash'?cashNumber:null,gross,discount,total};
    try{localStorage.setItem(key,JSON.stringify(attempt));}catch{setError('Không lưu được mã thanh toán. Chưa gửi yêu cầu; kiểm tra bộ nhớ trình duyệt.');return;}
    setPending(attempt);
   }
@@ -105,7 +108,7 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({compac
  <div className="payment-body">
  {compact&&draft&&!pending&&billNumbers.length>1&&current?.id===draft.sessionId&&<label className="payment-bill-choice">Bill thanh toán<select aria-label="Bill thanh toán" value={draft.billNo} disabled={busy} onChange={e=>{const next=Number(e.target.value),items=unpaid.filter(i=>(i.bill_no??1)===next).map(i=>({...i}));setChosen({sessionId:current.id,billNo:next});setDraft({...draft,billNo:next,items});setCash('');}}>{billNumbers.map(no=><option key={no} value={no}>Bill {no} · {money(unpaid.filter(i=>(i.bill_no??1)===no).reduce((sum,i)=>sum+i.price*i.qty,0))}</option>)}</select></label>}
  {(pending||draft)&&<details className="payment-items" open><summary><span>Chi tiết món</span><span>{lines.reduce((sum,item)=>sum+item.qty,0)} món</span></summary><ul>{lines.map(i=><li key={i.id}><div><span>{i.qty} × {i.name} <TakeawayBadge takeaway={i.is_takeaway}/></span><strong>{money(i.price*i.qty)}</strong></div>{i.note&&<p>{i.note}</p>}</li>)}</ul></details>}
- <section className="payment-amount" aria-label="Số tiền cần thanh toán"><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
+ <section className="payment-amount" aria-label="Số tiền cần thanh toán"><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}{!pending&&discount>0&&<small>Combo Truyền thống × {promo.pairs} · giảm {money(discount)}</small>}{!pending&&promo.unpaired>0&&<small>Combo thiếu tô hoặc nước cùng bill. Phần thiếu cặp tính giá lẻ.</small>}{!pending&&discount>0&&!canDiscount&&<small role="alert">Cần thu ngân có quyền giảm giá để thu bill combo.</small>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
  {(pending||draft)&&<form id="payment-confirm-form" className="payment-form" onSubmit={e=>{e.preventDefault();void pay();}}><fieldset disabled={!!pending||busy}>
  <div className="payment-methods" role="group" aria-label="Hình thức thanh toán"><button type="button" aria-pressed={method==='cash'} onClick={()=>setMethod('cash')}>Tiền mặt</button><button type="button" aria-pressed={method==='transfer'} onClick={()=>setMethod('transfer')}>Chuyển khoản</button></div>
  {method==='cash'?<><label className="payment-cash-label" htmlFor="payment-cash">Tiền khách đưa (nghìn đồng, tùy chọn)</label><div className="payment-cash-input"><input id="payment-cash" inputMode="numeric" autoComplete="off" placeholder="Đủ tiền" value={cash} onFocus={e=>e.currentTarget.select()} onChange={e=>setCash(e.target.value)}/><span aria-hidden="true">{cash?'.000đ':''}</span></div>

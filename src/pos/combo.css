@@ -1,0 +1,10 @@
+.gp-picker,.gp-offer{padding:12px;background:#fff7ed;color:#54270f}
+.gp-picker{max-width:560px;margin:auto;width:100%;overflow:auto;max-height:100%}
+.gp-picker h3{margin:0}
+.gp-picker div,.gp-offer div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.gp-picker button,.gp-offer button,.gp-picker input{border:1px solid #d8ac8b;background:white;color:#632b10;border-radius:10px;padding:9px;font-size:14px;min-height:40px}
+.gp-picker input,.gp-picker label,.gp-picker button.primary{display:block;width:100%;margin:5px 0;font-size:14px}
+.gp-picker button[aria-pressed=true],.gp-offer button:first-child,.gp-picker button.primary{background:#b84206;color:white}
+.gp-offer{font-size:13px;padding:6px 12px}
+.gp-offer div{margin:3px 0}
+.gp-picker button:disabled{opacity:.5}

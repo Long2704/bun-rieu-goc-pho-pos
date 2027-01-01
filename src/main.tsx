@@ -1,3 +1,4 @@
+import {combo,tagged,mark} from './combo';
 import {QueueOverview,TicketClock,TicketTitle} from './QueueOverview';
 import {kitchenLines} from './order-model';
 import QuickNoteSettings,{PresetContext,defaults,type Presets} from './pos/QuickNoteSettings';
@@ -380,7 +381,12 @@ function App(){
  const count=Object.values(qty).reduce((a,b)=>a+b,0);
  const unavailableDraft=Object.entries(qty).some(([id,n])=>n>0&&!menu.some(m=>m.id===id&&!m.is_out));
  const locked=!!pending||sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy;
- const changeQty=useCallback((id:string,delta:number)=>{if(!selected||locked)return;const table=selected.id;setDrafts(d=>({...d,[table]:{...d[table],[id]:Math.min(99,Math.max(0,(d[table]?.[id]||0)+delta))}}));},[selected?.id,locked]);
+ const changeQty=useCallback((id:string,delta:number)=>{if(!selected||locked)return;const table=selected.id;
+ if(delta<0){const next=Math.max(0,(qty[id]||0)+delta);setNotes(n=>{
+ const old=n[table]?.[id];if(!old||tagged(old)<=next)return n;
+ return {...n,[table]:{...n[table],[id]:next?mark(old,next):''}};
+ });}
+ setDrafts(d=>({...d,[table]:{...d[table],[id]:Math.min(99,Math.max(0,(d[table]?.[id]||0)+delta))}}));},[selected?.id,locked,qty]);
  const changeNote=useCallback((id:string,note:string)=>{if(!selected||locked)return;const table=selected.id;setNotes(current=>({...current,[table]:{...current[table],[id]:note}}));},[selected?.id,locked]);
  async function sendOrder(orderNote='',selection=false,selectionMode:'menu'|'order'='order',autoOther=false){
   if(!navigator.onLine&&!selection&&!pending?.saveOnly){setError('Mất kết nối. Kết nối mạng trước khi gửi món.');return;}
@@ -556,7 +562,8 @@ function App(){
  const hasSavedUnsent=localSessions.some(s=>s.orders.some(orderNeedsNotice));
  const hasUnsentItems=hasSavedUnsent||entries.some(([id,n])=>n>0&&!autoSaveItems.has(id));
  const known=pending?.tableId===t.id&&sessions.some(s=>s.orders.some(o=>o.request_id===pending.requestId));
- const amount=savedTotal(localSessions,t.id)+(known?0:draftTotal);
+ const draftDiscount=entries.length&&!known?combo(entries.map(([id,qty])=>({name:menu.find(m=>m.id===id)?.name??'',price:prices.get(id)??0,qty,note:notes[t.id]?.[id]}))).discount:0;
+ const amount=savedTotal(localSessions,t.id)+(known?0:draftTotal-draftDiscount);
  const justPaid=activeSession?.id===settling;
  const hasGuests=!!activeSession,linked=activeSession?.member_table_ids,isPriority=hasGuests&&(t.id===priorityTable||!!linked?.includes(priorityTable!));
  return <button className={`table-card ${!hasGuests?'is-empty':status==='Bếp đang làm'?'is-cooking':'is-ready'}${isPriority?' is-priority':''}`} data-table-id={t.id} key={t.id} title={`${t.name} · ${status}${isPriority?' · Phiếu bếp sớm nhất':''}`} disabled={!lastSync||justPaid} onClick={()=>{rememberTableScroll();tableMotion(t.id,()=>{setSelected(t);setPosScreen(localSessions.some(session=>session.orders.length)?'order':'menu');setMessage('');});}}><div className="table-card-heading"><span className="table-card-icon" aria-hidden="true"><PosIcon name={isPriority?'guests':'diningTable'}/></span><strong>{t.name}</strong></div>{!justPaid&&amount>0&&<span className="table-total">{money(amount)}</span>}<span className="table-state">{lastSync?<>{hasGuests&&<PosIcon name="guests"/>}{justPaid?'Đã thu':hasGuests?'Có khách':'Trống'}</>:null}</span>{hasGuests&&<span className="visually-hidden">{status}</span>}{activeSession&&!justPaid&&<TableProgress orders={activeSession.orders} other={autoSaveItems} drinkCount={liveSnapshot.current?.drinkCounts ? liveSnapshot.current.drinkCounts[activeSession.id]??0 : undefined}/>}

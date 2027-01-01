@@ -1,3 +1,4 @@
+import {combo,tagged} from './combo';
 import Toast from './Toast';
 import {placeLabel} from './order-model';
 import PosIcon from './PosIcon';
@@ -17,19 +18,24 @@ export default function BillPanel({userId,table,sessions,disabled,onPending,onCh
  const current=table?sessions.find(s=>s.table_id===table.id):undefined;
  const unpaid=current?.orders.flatMap(o=>o.order_items).filter(i=>!i.paid&&!i.cancelled_at)??[];
  const bills=[...new Set(unpaid.map(i=>i.bill_no??1))].sort((a,b)=>a-b);
- const billTotal=(bill:number)=>unpaid.filter(i=>(i.bill_no??1)===bill).reduce((sum,i)=>sum+i.price*i.qty,0);
+ const billTotal=(bill:number)=>-combo(unpaid.filter(i=>(i.bill_no??1)===bill)).discount+unpaid.filter(i=>(i.bill_no??1)===bill).reduce((sum,i)=>sum+i.price*i.qty,0);
  const billQty=(bill:number)=>unpaid.filter(i=>(i.bill_no??1)===bill).reduce((sum,i)=>sum+i.qty,0);
  const selectedItems=draft?.items.filter(i=>ids.includes(i.id))??[];
  const [amounts,setAmounts]=useState<Record<string,number>>({});
  const quantity=(i:OrderLine)=>amounts[i.id]??i.qty;
- const selectedTotal=selectedItems.reduce((sum,i)=>sum+i.price*quantity(i),0);
- const sourceTotal=draft?.items.reduce((sum,i)=>sum+i.price*i.qty,0)??0;
+
+ const net=(items:OrderLine[])=>items.reduce((sum,i)=>sum+i.price*i.qty,0)-combo(items).discount;
+ const sourceTotal=net(draft?.items??[]);
+ const left=(draft?.items??[]).map(i=>({...i,qty:i.qty-(ids.includes(i.id)?quantity(i):0)}));
+ const moved=selectedItems.map(i=>({...i,qty:quantity(i),bill_no:Number(to)}));
+ const destination=[...unpaid.filter(i=>(i.bill_no??1)===Number(to)),...moved];
+ const mixedSplit=selectedItems.some(i=>tagged(i.note)>0&&tagged(i.note)<i.qty&&quantity(i)<i.qty);
  const targets=bills.filter(b=>b!==draft?.from);
  function start(from=bills[0]){if(!current||!table||!from)return;setAmounts({});setDraft({sessionId:current.id,tableId:table.id,tableName:table.name,from,items:unpaid.filter(i=>(i.bill_no??1)===from).map(i=>({...i}))});setIds([]);setTo('0');setError('');setMessage('');}
  async function move(){
   if(!supabase||lock.current||storageError)return;
   let attempt=pending;
-  if(!attempt){if(disabled||!draft||!ids.length||ids.length>500||(to!=='0'&&!targets.includes(Number(to))))return;
+  if(!attempt){if(mixedSplit||disabled||!draft||!ids.length||ids.length>500||(to!=='0'&&!targets.includes(Number(to))))return;
    attempt={requestId:crypto.randomUUID(),sessionId:draft.sessionId,tableId:draft.tableId,tableName:draft.tableName,from:draft.from,to:Number(to),itemIds:ids,lines:selectedItems.map(i=>({id:i.id,qty:quantity(i),expected_qty:i.qty})),reason:''};
    try{localStorage.setItem(key,JSON.stringify(attempt));}catch{setError('Không lưu được mã tách/gộp bill. Chưa gửi yêu cầu.');return;}setPending(attempt);
   }
@@ -62,10 +68,11 @@ export default function BillPanel({userId,table,sessions,disabled,onPending,onCh
  <select value={quantity(i)} onChange={e=>setAmounts(prev=>({...prev,[i.id]:Number(e.target.value)}))}>
  {Array.from({length:i.qty},(_,n)=><option key={n+1} value={n+1}>{n+1} / {i.qty}</option>)}
  </select></label>}</div>)}
- <p className="bill-selected-summary">Đã chọn {ids.length} dòng · {selectedItems.reduce((sum,i)=>sum+quantity(i),0)} món · <strong>{money(selectedTotal)}</strong></p>
+ <p className="bill-selected-summary">Đã chọn {ids.length} dòng · {selectedItems.reduce((sum,i)=>sum+quantity(i),0)} món · <strong>{money(net(moved))}</strong></p>
  <label htmlFor="bill-target">Chuyển sang</label><select id="bill-target" value={to} onChange={e=>setTo(e.target.value)}><option value="0">Bill mới</option>{targets.map(b=><option key={b} value={b}>Bill {b} · {billQty(b)} món · {money(billTotal(b))}</option>)}</select>
- <div className="bill-move-preview" aria-label="Dự kiến sau tách gộp"><p>Bill {draft.from} còn lại <strong>{money(sourceTotal-selectedTotal)}</strong></p><p>{to==='0'?'Bill mới':`Bill ${to}`} sau chuyển <strong>{money((to==='0'?0:billTotal(Number(to)))+selectedTotal)}</strong></p></div>
- <button type="submit" className="primary" disabled={!bills.includes(draft.from)||!ids.length||ids.length>500||(to!=='0'&&!targets.includes(Number(to)))}>Xác nhận tách/gộp bill</button></fieldset><button type="button" disabled={busy} onClick={()=>setDraft(null)}>Đóng tách/gộp bill</button></form>}
+ {mixedSplit?<p role="alert">Dòng có cả món lẻ và combo. Chuyển cả dòng để giữ đúng giảm giá.</p>:(combo(left).unpaired+combo(destination).unpaired)>0?<p>Chuyển cả tô và nước cùng bill để giữ giá combo.</p>:null}
+ <div className="bill-move-preview" aria-label="Dự kiến sau tách gộp"><p>Bill {draft.from} còn lại <strong>{money(net(left))}</strong></p><p>{to==='0'?'Bill mới':`Bill ${to}`} sau chuyển <strong>{money(net(destination))}</strong></p></div>
+ <button type="submit" className="primary" disabled={mixedSplit||!bills.includes(draft.from)||!ids.length||ids.length>500||(to!=='0'&&!targets.includes(Number(to)))}>Xác nhận tách/gộp bill</button></fieldset><button type="button" disabled={busy} onClick={()=>setDraft(null)}>Đóng tách/gộp bill</button></form>}
  {error&&<p role="alert">{error}</p>}{message&&<Toast message={message}/>}
  </section>;
 }

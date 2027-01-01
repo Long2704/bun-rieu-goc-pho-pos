@@ -1,3 +1,4 @@
+import {editable,keepCombo} from './combo';
 import QuickNotes from './pos/QuickNotes';
 import {useRef,useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
@@ -13,11 +14,11 @@ export default function EditSentNote({item,orderId,status,disabled,onBusy,onChan
  const lock=useRef(false);
  const servedDrink=drinkWasServed(item);
  const eligible=!servedDrink&&(item.category==='do_uong'||status==='cooking')&&!item.paid&&!item.cancelled_at;
- function start(){setSnapshot({note:item.note,version:item.note_version??0,orderId});setNote(item.note);setAttempt(null);setConflict(false);setError('');setMessage('');setOpen(true);}
+ function start(){setSnapshot({note:item.note,version:item.note_version??0,orderId});setNote(editable(item.note));setAttempt(null);setConflict(false);setError('');setMessage('');setOpen(true);}
  async function save(){
   if(!supabase||lock.current||disabled||!snapshot||conflict||(servedDrink&&!attempt))return;
   if(!navigator.onLine){setError('Mất kết nối. Kết nối mạng trước khi lưu ghi chú.');return;}
-  const payload=attempt??{p_request_id:crypto.randomUUID(),p_item_id:item.id,p_order_id:snapshot.orderId,p_expected_version:snapshot.version,p_expected_note:snapshot.note,p_note:note.trim()};
+  const payload=attempt??{p_request_id:crypto.randomUUID(),p_item_id:item.id,p_order_id:snapshot.orderId,p_expected_version:snapshot.version,p_expected_note:snapshot.note,p_note:keepCombo(snapshot.note,note.trim())};
   if(payload.p_note.length>500)return;
   lock.current=true;setBusy(true);onBusy(true);setAttempt(payload);setError('');
   let acknowledged=false;
@@ -35,7 +36,7 @@ export default function EditSentNote({item,orderId,status,disabled,onBusy,onChan
  }
  return <>{eligible&&<button type="button" className="edit-sent-note-button" disabled={disabled||busy} aria-label={`Sửa ghi chú ${item.name}`} onClick={start}>Sửa ghi chú</button>}
  {message&&<Toast message={message}/>}
- <ConfirmDialog open={open} title={item.category==='do_uong'?'Sửa ghi chú món':'Sửa ghi chú món đã gửi'} danger={false} busy={busy} error={error||(servedDrink&&!attempt?'Nước đã hoàn thành. Không thể sửa ghi chú.':undefined)} confirmLabel={attempt?'Thử lại cùng yêu cầu':'Lưu ghi chú'} cancelLabel="Đóng" confirmDisabled={disabled||conflict||!attempt&&(servedDrink||note.trim()===(snapshot?.note??'').trim())} onConfirm={()=>void save()} onClose={()=>{setOpen(false);if(conflict)void onChanged().catch(()=>{});}} className="edit-sent-note-dialog">
+ <ConfirmDialog open={open} title={item.category==='do_uong'?'Sửa ghi chú món':'Sửa ghi chú món đã gửi'} danger={false} busy={busy} error={error||(servedDrink&&!attempt?'Nước đã hoàn thành. Không thể sửa ghi chú.':undefined)} confirmLabel={attempt?'Thử lại cùng yêu cầu':'Lưu ghi chú'} cancelLabel="Đóng" confirmDisabled={disabled||conflict||!attempt&&(servedDrink||note.trim()===editable(snapshot?.note).trim())} onConfirm={()=>void save()} onClose={()=>{setOpen(false);if(conflict)void onChanged().catch(()=>{});}} className="edit-sent-note-dialog">
  <p><strong>{item.qty} × {item.name}</strong></p><label>Ghi chú mới<textarea aria-label="Ghi chú món đã gửi" maxLength={500} rows={3} value={note} disabled={busy||!!attempt||conflict||servedDrink} onChange={e=>setNote(e.target.value)}/></label><QuickNotes category={item.category} note={note} disabled={busy||!!attempt||conflict||servedDrink} onChange={setNote}/><small>{note.length}/500 ký tự · {item.category==='do_uong'?'Ghi chú được lưu với món, không gửi bếp.':'Cập nhật đúng lượt gọi món này trên phiếu bếp đang làm.'}</small>
  </ConfirmDialog></>;
 }
