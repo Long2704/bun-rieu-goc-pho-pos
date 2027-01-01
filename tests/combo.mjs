@@ -4,6 +4,7 @@ const {outputFiles}=await build({entryPoints:['src/combo.ts'],bundle:true,write:
 const {combo,mark,keepCombo,editable,comboDrinks}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 const a={name:'Bún riêu truyền thống',price:58000,qty:1,note:mark('Ít bún',1)};
 const b={name:'Pepsi',price:15000,qty:1,note:mark('',1)};
+for(const name of ['Nước sâm','Sữa đậu nành'])assert.ok(comboDrinks.includes(name));
 for(const drink of comboDrinks)for(const name of [a.name,'Canh bún truyền thống']){
  assert.equal(combo([{...a,name},{...b,name:drink}]).discount,4000);
 }

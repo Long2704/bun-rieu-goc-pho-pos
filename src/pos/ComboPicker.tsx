@@ -43,7 +43,7 @@ export function ComboPicker({p,done}:{p:ComboProps;done:()=>void}){
  }
  return <div className="gp-picker">
  <h3>Combo Truyền thống · 69.000đ</h3>
- <small>1 tô + 1 nước ngọt · giảm 4.000đ</small>
+ <small>1 tô + 1 thức uống · giảm 4.000đ</small>
  {group(bowls,food,setFood)}
  <b>Chọn nước</b>{group(drinks,water,setWater)}
  {[b,d].map(x=>x&&<label key={x.id}>Ghi chú chung

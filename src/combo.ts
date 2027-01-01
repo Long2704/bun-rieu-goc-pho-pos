@@ -1,7 +1,7 @@
 // Preserve both ordinary menu IDs, station routing and stock counts.
 // A promotion is only valid for a matched pair on the same unpaid bill.
 export const savings = 4000;
-export const comboDrinks = ['Pepsi','7Up','Sting','Ô long','Trà C2','Trà xanh 0 độ'];
+export const comboDrinks = ['Pepsi','7Up','Sting','Ô long','Trà C2','Trà xanh 0 độ','Nước sâm','Sữa đậu nành'];
 const norm=(s:string)=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
 const sodas=new Set(comboDrinks.map(norm));
 export function eligible(item:{price:number;name:string}){
