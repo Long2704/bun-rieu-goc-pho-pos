@@ -26,6 +26,8 @@ try{
  const card=id=>page.locator(`.pos-product-row[data-product-id="${id}"]`),view=()=>page.getByRole('button',{name:/^Xem đơn \d/}).click();
  await page.getByText('Combo 69K',{exact:true}).click()
  await page.locator('.gp-picker').getByText('7Up',{exact:true}).click()
+ assert.deepEqual(await page.locator(".gp-picker label").allInnerTexts().then(a=>a.map(x=>x.trim())),["Ghi chú chung","Ghi chú chung"])
+ assert.ok(await page.locator(".gp-combo-qty").evaluate(el=>{const a=el.firstElementChild.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return Math.abs(a.left+b.right-p.left-p.right)<2}))
  await page.locator('.gp-picker .primary').click()
  await view()
  await page.locator('[data-selection-item]').nth(1).waitFor()

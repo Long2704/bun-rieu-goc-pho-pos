@@ -8,3 +8,4 @@
 .gp-offer{font-size:13px;padding:6px 12px}
 .gp-offer div{margin:3px 0}
 .gp-picker button:disabled{opacity:.5}
+.gp-picker .gp-combo-qty{justify-content:center}
