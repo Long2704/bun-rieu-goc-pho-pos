@@ -48,6 +48,7 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({manual
  const thousands=integer(cash);
  const enteredCash=cash===''?total:thousands===null?null:thousands*1000;
  const cashNumber=enteredCash!==null && Number.isSafeInteger(enteredCash)?Math.max(total,enteredCash):null;
+ const editableCash=method==='cash'&&!!draft&&!pending;
  const suggestions=[50000,100000,200000,500000].filter(value=>value>total).slice(0,3);
  const valid=!invalid&&(!discount||canDiscount)&&Number.isSafeInteger(total)&&total>=0&&(method==='transfer'||(cashNumber!==null&&cashNumber>=total));
  const current=table?sessions.find(s=>s.table_id===table.id):undefined;
@@ -131,12 +132,18 @@ const PaymentPanel=forwardRef<PaymentHandle,Props>(function PaymentPanel({manual
    <button type="button" disabled={busy} onClick={()=>setRaw('')}>Xóa</button></div>
   {invalid&&<p role="alert" className="payment-input-error">Nhập số nguyên từ 0 đến {unit==='percent'?'100%':money(base)}.</p>}
  </details>}
- <section className="payment-amount"  aria-label="Số tiền cần thanh toán"><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}{!pending&&promo.discount>0&&<small>Combo Truyền thống × {promo.pairs} · giảm {money(promo.discount)}</small>}{!pending&&manual>0&&<small>Giảm giá {unit==='percent'?value+'% ':''}· −{money(manual)}</small>}{invalid&&<small role="alert">Kiểm tra lại giảm giá trước khi thu tiền.</small>}{!pending&&promo.unpaired>0&&<small>Combo thiếu tô hoặc nước cùng bill. Phần thiếu cặp tính giá lẻ.</small>}{!pending&&discount>0&&!canDiscount&&<small role="alert">Cần thu ngân có quyền giảm giá để thu bill combo.</small>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
+ <section className="payment-amount"  aria-label="Số tiền cần thanh toán">{editableCash&&<div className="cash-summary">
+ {cash!==''&&enteredCash!==total&&<div><span>Cần thanh toán</span><b>{money(total)}</b></div>}
+ <div><label htmlFor="payment-cash">{cash&&enteredCash!==total?'Khách đưa':'Cần thanh toán'}</label>
+ <label className="payment-cash-input" htmlFor="payment-cash"><input style={{width:cash?'calc('+cash.length+'ch + 1px)':'100%'}} id="payment-cash" disabled={busy} aria-label="Tiền khách đưa" aria-describedby="cash-hint" inputMode="numeric" autoComplete="off" placeholder={money(total)} value={cash} onFocus={e=>e.currentTarget.select()} onChange={e=>setCash(e.target.value)}/><span aria-hidden="true">{cash?'.000đ':''}</span></label>
+ </div>
+ <small id="cash-hint">Chạm số tiền để nhập tiền khách đưa (nghìn đồng)</small>
+ </div>}
+ {!editableCash&&<><span>{pending?(pending.billId?'Đã thanh toán':'Chờ xác nhận'):draft?'Cần thanh toán':'Kiểm tra lại đơn'}</span>{pending||draft?<strong>{money(total)}</strong>:<p>Đóng và mở lại thanh toán để kiểm tra đơn.</p>}</>}{!pending&&promo.discount>0&&<small>Combo Truyền thống × {promo.pairs} · giảm {money(promo.discount)}</small>}{!pending&&manual>0&&<small>Giảm giá {unit==='percent'?value+'% ':''}· −{money(manual)}</small>}{invalid&&<small role="alert">Kiểm tra lại giảm giá trước khi thu tiền.</small>}{!pending&&promo.unpaired>0&&<small>Combo thiếu tô hoặc nước cùng bill. Phần thiếu cặp tính giá lẻ.</small>}{!pending&&discount>0&&!canDiscount&&<small role="alert">Cần thu ngân có quyền giảm giá để thu bill combo.</small>}{pending&&pending.discount>0&&<small>Đã giảm {money(pending.discount)} trong yêu cầu đang chờ</small>}</section>
  {(pending||draft)&&<form id="payment-confirm-form" className="payment-form" onSubmit={e=>{e.preventDefault();void pay();}}><fieldset disabled={!!pending||busy}>
  <div className="payment-methods" role="group" aria-label="Hình thức thanh toán"><button type="button" aria-pressed={method==='cash'} onClick={()=>setMethod('cash')}>Tiền mặt</button><button type="button" aria-pressed={method==='transfer'} onClick={()=>setMethod('transfer')}>Chuyển khoản</button></div>
- {method==='cash'?<><label className="payment-cash-label" htmlFor="payment-cash">Tiền khách đưa (nghìn đồng, tùy chọn)</label><label className="payment-cash-input" htmlFor="payment-cash"><input style={{width:cash?'calc('+cash.length+'ch + 1px)':'100%'}} id="payment-cash" inputMode="numeric" autoComplete="off" placeholder={money(total)} value={cash} onFocus={e=>e.currentTarget.select()} onChange={e=>setCash(e.target.value)}/><span aria-hidden="true">{cash?'.000đ':''}</span></label>
- <div className="cash-options">
-  <button type="button" aria-pressed={cash===''} onClick={()=>setCash('')}>{money(total)}</button>
+ {method==='cash'?<><div className="cash-options">
+  <button type="button" aria-pressed={enteredCash===total} onClick={()=>setCash('')}>Thu đúng</button>
   {suggestions.map(value=><button type="button" key={value} aria-pressed={enteredCash===value} onClick={()=>setCash(String(value/1000))}>{money(value)}</button>)}
  </div>
  {cashNumber===null?<p className="payment-input-error" role="alert">Nhập số tiền hợp lệ.</p>:
