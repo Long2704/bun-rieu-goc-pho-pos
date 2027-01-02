@@ -27,7 +27,7 @@ try{
   else if(path==='/auth/v1/user')body={id:'staff',email:'staff@example.test'};
   else if(path.endsWith('/get_my_access'))body={...mockAccess({name:'Admin',role:'chu'}),linked_tables:true,saved_menu_selections:true,live_snapshot:true};
   else if(path.endsWith('/get_pos_live_snapshot'))body={version:1,access:{...mockAccess({name:'Admin',role:'chu'}),linked_tables:true,saved_menu_selections:true,live_snapshot:true},snapshot:{sessions,kitchen:kitchen(),links:[],drink_counts:Object.fromEntries(sessions.filter(s=>[2,8,11,15].includes(s.table_id)).map(s=>[s.id,1]))},catalog:{menu:[meal],tables:Array.from({length:18},(_,i)=>({id:i+1,name:'Bàn '+(i+1),service_type:'dine_in'}))}};
-  else if(path.endsWith('/list_drink_tickets'))body=[8,4,2,1].map((age,i)=>({id:'drink'+i,place:'Bàn '+[2,8,11,15][i],queued_at:new Date(Date.parse('2026-11-12T07:19:34Z')-age*60000).toISOString(),ordered_by_name:i%2?'Linh':'Bảo',items:[{id:'tea'+i,name:['Trà đá','Nước sâm','Sữa đậu nành','Trà đá'][i],qty:i+1,target_qty:i+1,is_takeaway:i===1,note:i===0?'Ít đá':i===1?'Không đá':''}]}));
+  else if(path.endsWith('/list_drink_tickets'))body=[8,4,2,1].map((age,i)=>({id:'drink'+i,place:'Bàn '+[2,8,11,15][i],queued_at:new Date(Date.parse('2026-11-12T07:19:34Z')-age*60000).toISOString(),ordered_by_name:i%2?'Linh':'Bảo',items:[{id:'tea'+i,name:['Trà đá','Nước sâm','Sữa đậu nành','Trà đá'][i],qty:i+1,target_qty:i+1,is_takeaway:i===1,note:i===0?'Ít đá':i===1?'Không đá\n[Combo 69K x1]':''}]}));
   else if(path==='/rest/v1/menu_items')body=[meal];
   else if(path==='/rest/v1/restaurant_tables')body=Array.from({length:18},(_,i)=>i+1).map(id=>({id,name:'Bàn '+id,service_type:'dine_in'}));
   else if(path.endsWith('/menu_group_catalog'))body={groups:[{id:'bun',name:'Món chính',category:'bun',sort:0}],assignments:{},non_kitchen_checkout:true};
@@ -59,6 +59,9 @@ try{
    assert.equal(await page.locator('.kitchen-grid .combo-line-badge').count(),0);
    assert.ok(!(await page.locator('.kitchen-grid').innerText()).includes('Combo 69K'));
   }else{
+   await page.getByText('Không đá',{exact:true}).first().waitFor();
+   assert.equal(await page.locator('.combo-line-badge:visible').count(),0);
+   assert.ok(!(await page.locator('body').innerText()).includes('Combo 69K'));
    await summary.waitFor();await summary.click();
    assert.equal(await summary.locator('b').innerText(),'10 phần');
    assert.equal(await page.locator('.queue-overview:visible li').count(),3);
@@ -67,6 +70,8 @@ try{
   for(const width of [390,1440]){
    await page.setViewportSize({width,height:width===390?920:960});
    await page.waitForTimeout(450);
+   assert.equal(await page.locator('.app-header').isVisible(),false);
+   for(const name of ['Đồng bộ','Đăng xuất'])assert.equal(await page.getByRole('button',{name,exact:true}).count(),1);
    await page.screenshot({path:'/workspace/artifacts/phase9-'+key+'-'+width+'.png'});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }

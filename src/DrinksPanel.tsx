@@ -144,7 +144,7 @@ export default function DrinksPanel({active,online,realtimeReady,revision,manual
      <div className="order-heading">
       <TicketTitle title={title}/>{history?<span>{time}</span>:<TicketClock at={ticket.queued_at} station="drinks"/>}
      </div>
-     <TicketOrderLines showCombo lines={ticket.items} place={ticket.place} orderedBy={ticket.ordered_by_name}/>
+     <TicketOrderLines lines={ticket.items} place={ticket.place} orderedBy={ticket.ordered_by_name}/>
      {!history&&<button type="button" className="primary" data-complete-ticket
       aria-label={`Xong phiếu nước ${title}`} disabled={!online||readError||completing}>Xong</button>}
     </SwipeOrderCard>;
