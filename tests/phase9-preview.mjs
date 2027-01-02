@@ -12,7 +12,7 @@ try{
  const opened_at=new Date(Date.parse('2026-11-12T07:19:34Z')-age*60000-i*3000).toISOString();
  const ticket={...order(id),created_at:opened_at,is_draft:n===5,status:[2,4,6,11,14,16].includes(n)?'done':'cooking'};
  ticket.ordered_by_name=i%2?'Bảo':'Linh';
- Object.assign(ticket.order_items[0],{qty:n%3+1,name:['Canh bún đầy đủ','Bún riêu truyền thống','Bún riêu đầy đủ'][n%3],note:n===1?'Ít bún, không hành':n===9?'Không huyết':'',is_takeaway:n===9||n===12});
+ Object.assign(ticket.order_items[0],{qty:n%3+1,name:['Canh bún đầy đủ','Bún riêu truyền thống','Bún riêu đầy đủ'][n%3],note:n===1?'Ít bún, không hành\n[Combo 69K x1]':n===9?'Không huyết':'',is_takeaway:n===9||n===12});
  if(n===1)ticket.order_items.push({...ticket.order_items[0],id:'extra',qty:1,name:'Chả ốc',note:''});
  if([1,2,4,6,8,9,11,15].includes(n))ticket.order_items.push({id:'water'+n,menu_item_id:'tea',qty:2,name:'Trà đá',category:'do_uong',price:3000,paid:false,drink_done_qty:[1,4,6,9].includes(n)?2:0});
  return {id,table_id:n,opened_at,orders:[ticket]};
@@ -53,11 +53,17 @@ try{
   await page.setViewportSize({width:390,height:920});
   await page.getByRole('button',{name:new RegExp('^'+label+' *[(]')}).first().click();
   const summary=page.locator('.queue-overview:visible summary');
-  await summary.waitFor();await summary.click();
-  assert.equal(await summary.locator('b').innerText(),'10 phần');
+  if(key==='kitchen'){
+   await page.getByText('Ít bún, không hành',{exact:true}).first().waitFor();
+   assert.equal(await summary.count(),0);
+   assert.equal(await page.locator('.kitchen-grid .combo-line-badge').count(),0);
+   assert.ok(!(await page.locator('.kitchen-grid').innerText()).includes('Combo 69K'));
+  }else{
+   await summary.waitFor();await summary.click();
+   assert.equal(await summary.locator('b').innerText(),'10 phần');
+   assert.equal(await page.locator('.queue-overview:visible li').count(),3);
+  }
   assert.equal(await page.locator('.ticket-clock[data-wait=late]:visible').count(),key==='kitchen'?3:1);
-  assert.equal(await page.locator('.queue-overview:visible li').count(),key==='kitchen'?4:3);
-  console.log(key,await summary.innerText(),await page.locator('.ticket-clock:visible').allTextContents());
   for(const width of [390,1440]){
    await page.setViewportSize({width,height:width===390?920:960});
    await page.waitForTimeout(450);
