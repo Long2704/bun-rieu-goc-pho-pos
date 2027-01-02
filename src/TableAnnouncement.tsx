@@ -1,3 +1,4 @@
+import POSIcon from './pos/POSIcon';
 import {useLayoutEffect, useRef, useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
 import PosIcon from './PosIcon';
@@ -41,6 +42,7 @@ function AnnouncementMessage({message}: {message: string}) {
       onClick={() => setExpanded(value => !value)}>
       <PosIcon name="bell"/>
       <span ref={text}>{message}</span>
+      {canExpand && <PosIcon name="chevron"/>}
     </button>
   </div>;
 }
@@ -96,7 +98,7 @@ export default function TableAnnouncement({value, canManage, online, visible}: {
       {canManage && <button type="button" className="table-announcement-edit" aria-haspopup="dialog"
         aria-label={notice.enabled ? 'Chỉnh sửa thông báo' : 'Thông báo'}
         onClick={() => {setError(''); setDraft(notice);}}>
-        {notice.enabled ? <span aria-hidden="true">✍️</span> : <><PosIcon name="bell"/>Thông báo</>}
+        {notice.enabled ? <><POSIcon name="note"/>Sửa</> : <><PosIcon name="bell"/>Thông báo</>}
       </button>}
     </div>}
     {canManage && draft && <ConfirmDialog open title="Thông báo" danger={false} busy={busy}
