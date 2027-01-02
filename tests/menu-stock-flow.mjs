@@ -19,6 +19,7 @@ try{
    else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1'}];
    else if(path==='/rest/v1/table_sessions'||path==='/rest/v1/orders')body=[];
    else if(path.endsWith('/menu_group_catalog'))body={groups:[{id:'bun',name:'Món chính',category:'bun',sort:0},{id:'an_them',name:'Món thêm',category:'an_them',sort:1},{id:'do_uong',name:'Đồ uống',category:'do_uong',sort:2}],assignments:{},non_kitchen_checkout:true};
+ else if(path.endsWith("/list_drink_tickets"))body=[];
    else if(path.endsWith('/list_menu_management'))body=menu;
    else if(/\/(save_menu_item|save_menu_item_in_group)$/.test(path)){
     const p=req.postDataJSON();saves.push(p);const item=menu.find(i=>i.id===p.p_item_id);assert.equal(item.version,p.p_expected_version);
@@ -40,6 +41,17 @@ try{
   await owner.getByRole('button',{name:'Sửa Bún riêu',exact:true}).click();const dialog=owner.getByRole('dialog',{name:'Sửa món',exact:true});await dialog.waitFor();
   await dialog.getByLabel('Đang bán',{exact:true}).setChecked(active);await dialog.getByLabel('Hết món tạm thời',{exact:true}).setChecked(out);await dialog.getByRole('button',{name:'Lưu thực đơn',exact:true}).click();await dialog.waitFor({state:'hidden'});
  }
+ const toggle=owner.getByRole('switch',{name:'Còn món Bún riêu',exact:true});
+ await toggle.waitFor();
+ if(process.env.POS_SCREENSHOT_DIR)await owner.screenshot({path:process.env.POS_SCREENSHOT_DIR+'/menu-management.png'});
+ const search=owner.getByPlaceholder('Tìm tên món');
+ await search.fill('bun rieu');
+ assert.equal(await owner.locator('[data-sort-table]').count(),1);
+ await toggle.click();
+ await card('food').getByText('Tạm hết',{exact:true}).waitFor();
+ await toggle.click();
+ await card('food').getByText('Tạm hết',{exact:true}).waitFor({state:'hidden'});
+ await search.clear();
  await stock(true);await card('food').getByText('Tạm hết',{exact:true}).waitFor();assert.equal(await card('food').locator('output').innerText(),'1','existing draft is never silently deleted');
  const plus=card('food').getByRole('button',{name:'Thêm Bún riêu',exact:true}),minus=card('food').getByRole('button',{name:'Bớt Bún riêu',exact:true});
  assert.equal(await plus.isDisabled(),true);assert.equal(await minus.isEnabled(),true);await plus.evaluate(el=>el.click());assert.equal(await card('food').locator('output').innerText(),'1');

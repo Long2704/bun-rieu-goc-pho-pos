@@ -25,6 +25,7 @@ try{
    if(!b){const s=sessions.find(s=>s.id===p.p_session_id),items=s.orders.flatMap(o=>o.order_items);assert.deepEqual(p.p_expected_item_ids.sort(),items.map(i=>i.id).sort());const total=items.reduce((n,i)=>n+i.qty*i.price,0);b={id:'bill'+bills.length,request_id:p.p_request_id,invoice_no:bills.length+1,table_no:s.table_id,service_label:tables.find(t=>t.id===s.table_id).name,bill_no:1,gross:total,discount:0,total,method:p.p_method,cash_received:total,change_due:0,paid_at:new Date().toISOString(),bill_items:structuredClone(items)};items.forEach(i=>i.paid=true);s.closed=true;bills.push(b);}
    body=b.id;if(lostPay){lostPay=false;return route.fulfill({status:503,json:{message:'Lost pay reply'}});}
   }
+  else if(u.pathname.endsWith("/list_drink_tickets"))body=[];
   else if(u.pathname==='/rest/v1/rpc/list_table_management')body=tables.map(t=>({id:t.id,name:t.name,is_active:t.active,version:t.version,busy:t.busy}));
   else if(u.pathname==='/rest/v1/rpc/save_restaurant_table'){
    const p=req.postDataJSON();saves.push(p);let id=saved.get(p.p_request_id);
@@ -78,7 +79,16 @@ try{
  assert.equal(await page.getByRole('button',{name:'Đăng xuất',exact:true}).isDisabled(),true);
  await page.reload();await page.getByRole('button',{name:'Mở quản lý bàn',exact:true}).click();await addDialog.getByRole('button',{name:'Thử lại cùng mã cập nhật bàn',exact:true}).click();await addDialog.waitFor({state:'hidden'});await page.getByText('Đã lưu Sân trước. Danh sách bàn phục vụ đã cập nhật.',{exact:true}).waitFor();assert.deepEqual(saves[0],saves[1]);assert.equal(tables.filter(t=>t.name==='Sân trước').length,1);
  await page.getByRole('button',{name:'Phục vụ',exact:true}).click();await page.getByRole('button',{name:/^Sân trước /}).waitFor();assert.equal(await page.locator('.table-card:visible').count(),14);
- await management();await page.getByRole('button',{name:'Sửa Sân trước',exact:true}).click();await page.getByLabel('Tên bàn',{exact:true}).fill('Sân sau');await page.getByRole('button',{name:'Lưu bàn',exact:true}).click();await page.getByText('Đã lưu Sân sau. Danh sách bàn phục vụ đã cập nhật.',{exact:true}).waitFor();
+ await management();
+ assert.ok(await page.getByRole('switch',{name:'Sử dụng Bàn 1',exact:true}).isDisabled());
+ const toggle=page.getByRole('switch',{name:'Sử dụng Bàn 2',exact:true});
+ await toggle.click();
+ await page.locator('input[aria-label="Sử dụng Bàn 2"]:not(:checked)').waitFor();
+ await toggle.click();
+ await page.locator('input[aria-label="Sử dụng Bàn 2"]:checked').waitFor();
+ await page.getByRole('button',{name:'Sửa Sân trước',exact:true}).click();await page.getByRole('dialog',{name:'Sửa bàn'}).waitFor();
+ if(process.env.POS_SCREENSHOT_DIR)await page.screenshot({animations:'disabled',path:process.env.POS_SCREENSHOT_DIR+'/table-popup.png'});
+ await page.getByLabel('Tên bàn',{exact:true}).fill('Sân sau');await page.getByRole('button',{name:'Lưu bàn',exact:true}).click();await page.getByText('Đã lưu Sân sau. Danh sách bàn phục vụ đã cập nhật.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Sửa Sân sau',exact:true}).click();await page.getByLabel('Đang sử dụng',{exact:true}).uncheck();await page.getByRole('button',{name:'Lưu bàn',exact:true}).click();await page.getByRole('button',{name:'Sửa Sân sau',exact:true}).waitFor();await page.getByRole('button',{name:'Phục vụ',exact:true}).click();assert.equal(await page.getByRole('button',{name:/^Sân sau /}).count(),0);
  await management();await page.getByRole('button',{name:'Sửa Sân sau',exact:true}).click();await page.getByLabel('Đang sử dụng',{exact:true}).check();await page.getByRole('button',{name:'Lưu bàn',exact:true}).click();await page.getByText('Đã lưu Sân sau. Danh sách bàn phục vụ đã cập nhật.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Sửa Sân sau',exact:true}).click();tables.find(t=>t.name==='Sân sau').version++;await page.getByLabel('Tên bàn',{exact:true}).fill('Tên cũ');await page.getByRole('button',{name:'Lưu bàn',exact:true}).click();await page.getByRole('alert').filter({hasText:'Bàn đã được sửa ở nơi khác.'}).waitFor();assert.equal(await page.getByRole('button',{name:'Thử lại cùng mã cập nhật bàn',exact:true}).count(),0);

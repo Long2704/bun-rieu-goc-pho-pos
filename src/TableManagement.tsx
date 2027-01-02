@@ -1,3 +1,4 @@
+import {CatalogSwitch,DeleteIcon,useCatalogFilter} from './CatalogControls';
 import CatalogDeletion from './CatalogDeletion';
 import type {CatalogDeletionHandle} from './CatalogDeletion';
 import {createPortal} from 'react-dom';
@@ -19,23 +20,24 @@ export default function TableManagement({userId,active,disabled,onPending,onSave
  const [tables,setTables]=useState<Table[]>([]),[edit,setEdit]=useState<Attempt|null>(null),[pending,setPending]=useState<Attempt|null>(null),[busy,setBusy]=useState(false),[storageError,setStorageError]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const dirty=JSON.stringify(tables.map(t=>t.id))!==JSON.stringify(baseIds);
  const lock=useRef(false),alive=useRef(true);
- const addDialog=useRef<HTMLDialogElement>(null);
+ const editDialog=useRef<HTMLDialogElement>(null);
+ const editing=!!edit;
  const adding=edit?.tableId===null;
  useEffect(()=>{
-  if(!active||!adding)return;
-  const dialog=addDialog.current;
+  if(!active||!editing)return;
+  const dialog=editDialog.current;
   dialog?.showModal();
   return()=>dialog?.close();
- },[active,adding]);
+ },[active,editing]);
  useEffect(()=>{alive.current=true;try{const raw=localStorage.getItem(key);if(raw){const p=JSON.parse(raw);if(!p.requestId||(p.tableId!==null&&(!Number.isInteger(p.tableId)||p.tableId<=0))||!Number.isInteger(p.version)||typeof p.name!=='string'||typeof p.active!=='boolean')throw new Error();setPending(p);setEdit(p);}}catch{setStorageError(true);}return()=>{alive.current=false;};},[key]);
  useEffect(()=>{try{const raw=localStorage.getItem(orderKey);if(raw){const p=JSON.parse(raw);if(!p.requestId||!Array.isArray(p.expected)||!Array.isArray(p.ordered)||!p.ordered.length||[...p.expected,...p.ordered].some((id:number)=>!Number.isInteger(id)||id<=0))throw new Error();setOrderPending(p);}}catch{setStorageError(true);}},[orderKey]);
  useEffect(()=>onPending(!!pending||!!orderPending||busy||storageError||deletePending),[pending,orderPending,busy,storageError,deletePending,onPending]);
  async function read(){const r=await supabase!.rpc('list_table_management');if(r.error)throw new Error(['PGRST202','42883'].includes(r.error.code)?'Cần chạy SQL 015_table_management.sql để dùng quản lý bàn.':'Không tải được danh sách bàn. Kiểm tra kết nối và quyền Bún Riêu Góc Phố.');if(alive.current){setTables(r.data as Table[]);setBaseIds((r.data as Table[]).map(t=>t.id));}}
  async function load(){if(!supabase||lock.current)return;lock.current=true;setBusy(true);setError('');try{await read();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'Không tải được bàn.');}finally{lock.current=false;if(alive.current)setBusy(false);}}
  useEffect(()=>{if(active&&!dirty&&!orderPending)void load();},[active]);
- async function save(){
+ async function save(candidate=edit){
   if(!supabase||lock.current||storageError)return;let attempt=pending;
-  if(!attempt){if(disabled||orderPending||dirty||!edit||!edit.name.trim()||edit.name.trim().length>80)return;attempt={...edit,name:edit.name.trim()};try{localStorage.setItem(key,JSON.stringify(attempt));}catch{setError('Không lưu được mã cập nhật bàn. Chưa gửi yêu cầu.');return;}setPending(attempt);}
+  if(!attempt){if(deletePending||disabled||orderPending||dirty||!candidate||!candidate.name.trim()||candidate.name.trim().length>80)return;attempt={...candidate,name:candidate.name.trim()};try{localStorage.setItem(key,JSON.stringify(attempt));}catch{setError('Không lưu được mã cập nhật bàn. Chưa gửi yêu cầu.');return;}setPending(attempt);}
   lock.current=true;setBusy(true);setError('');setMessage('');
   try{const r=await supabase.rpc('save_restaurant_table',{p_request_id:attempt.requestId,p_table_id:attempt.tableId,p_expected_version:attempt.version,p_name:attempt.name,p_is_active:attempt.active});
    if(r.error){if(r.error.code==='P0001'&&r.error.message!=='Mã cập nhật bàn đã được sử dụng.'){localStorage.removeItem(key);if(alive.current){setPending(null);setEdit(null);}await read();throw new Error(r.error.message);}throw new Error(`Chưa xác nhận lưu bàn: ${r.error.message}. Thử lại cùng mã cập nhật bàn.`);}
@@ -56,26 +58,29 @@ export default function TableManagement({userId,active,disabled,onPending,onSave
  function closeEdit(){
   if(lock.current||pending)return;
   setEdit(null);
-  if(adding)setError('');
+  setError('');
  }
  const pendingStatus=pending&&!busy&&<aside role="status"><strong>Cập nhật bàn chờ xác nhận: {pending.name}</strong><p>Thử lại cùng mã để tránh thêm bàn trùng.</p><button disabled={busy} onClick={()=>void save()}>Thử lại cùng mã cập nhật bàn</button></aside>;
- const form=edit&&<form className={adding?'table-edit-form menu-edit-form':'table-edit-form'} onSubmit={e=>{e.preventDefault();void save();}}><h3>{adding?'Thêm bàn':'Sửa bàn'}</h3><fieldset disabled={deletePending||disabled||busy||dirty||!!orderPending||!!pending||storageError}><label>Tên bàn<input required maxLength={80} placeholder="Ví dụ: Bàn 14, Sân trước" value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label className="checkbox-label"><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/>Đang sử dụng</label><button type="submit" className="primary" disabled={!edit.name.trim()}>Lưu bàn</button></fieldset><button type="button" disabled={busy||!!pending} onClick={closeEdit}>{adding?'Đóng':'Đóng sửa bàn'}</button></form>;
+ const state=(t:Table)=>!t.is_active?'Đã tắt':t.busy?'Có khách':'Trống';
+ const {controls,visible,filtered}=useCatalogFilter(tables,state,['Trống','Có khách','Đã tắt'],'Tìm bàn',dirty||!!orderPending);
+ const form=edit&&<form className="table-edit-form menu-edit-form" onSubmit={e=>{e.preventDefault();void save();}}><h3>{adding?'Thêm bàn':'Sửa bàn'}</h3><fieldset disabled={deletePending||disabled||busy||dirty||!!orderPending||!!pending||storageError}><label>Tên bàn<input required maxLength={80} placeholder="Ví dụ: Bàn 14, Sân trước" value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><CatalogSwitch label="Đang sử dụng" help={edit.active?'Hiện trên sơ đồ để nhận khách.':'Ẩn khỏi sơ đồ, giữ lịch sử của bàn.'} checked={edit.active} onChange={active=>setEdit({...edit,active})}/><button type="submit" className="primary" disabled={!edit.name.trim()}>Lưu bàn</button></fieldset><button type="button" disabled={busy||!!pending} onClick={closeEdit}>{adding?'Đóng':'Đóng sửa bàn'}</button></form>;
  return <section className="table-management" aria-label="Quản lý bàn"><CatalogDeletion ref={deletion} kind="table" userId={userId} disabled={disabled||busy||dirty||!!pending||!!orderPending||!!edit||storageError} onPending={setDeletePending} onChanged={async()=>{await onSaved();await read();}}/><div className="table-management-toolbar">{dirty&&!orderPending?<><span className="visually-hidden" role="status">Thứ tự mới chưa lưu.</span><button className="primary" disabled={!dirty||!!orderPending||disabled||busy||!!pending||!!edit||storageError} onClick={()=>void saveOrder()}>Lưu thứ tự bàn</button><button disabled={!dirty||busy||!!pending||!!orderPending} onClick={()=>void load()}>Hủy sắp xếp</button></>:<><button className="primary" disabled={deletePending||disabled||busy||dirty||!!orderPending||!!pending||storageError} aria-haspopup="dialog" onClick={()=>start()}>Thêm bàn</button><button className="table-reload" aria-label="Tải lại bàn" title="Tải lại bàn" disabled={busy||dirty||!!orderPending} onClick={()=>void load()}><PosIcon name="refresh"/>Tải lại</button></>}</div>
  {storageError&&<p role="alert">Không đọc được cập nhật bàn chờ. Không xóa dữ liệu trình duyệt; liên hệ hỗ trợ.</p>}
- {!adding&&pendingStatus}
+ {!edit&&pendingStatus}
  {disabled&&!pending&&<p>Gửi hoặc xóa các món đang chọn và xử lý yêu cầu chờ trước khi quản lý bàn.</p>}
- {adding?createPortal(
-  <dialog ref={addDialog} className="menu-edit-dialog" aria-label="Thêm bàn" onCancel={e=>{e.preventDefault();closeEdit();}}>
+ {edit&&createPortal(
+  <dialog ref={editDialog} className="menu-edit-dialog" aria-label={adding?"Thêm bàn":"Sửa bàn"} onCancel={e=>{e.preventDefault();closeEdit();}}>
    {form}
    {error&&<p role="alert" className="menu-edit-dialog-error">{error}</p>}
    {pendingStatus&&<div className="menu-edit-dialog-error">{pendingStatus}</div>}
   </dialog>,document.body
- ):form}
+ )}
  <p id="table-sort-help" className="visually-hidden">Kéo nút ⠿ cạnh tên bàn, rồi bấm Lưu thứ tự bàn. Có thể dùng phím ↑ / ↓ trên nút kéo. Bàn đang có khách vẫn sắp xếp được.</p>
  {orderPending&&!busy&&<aside role="status"><strong>Thứ tự bàn chờ xác nhận.</strong><button disabled={busy} onClick={()=>void saveOrder()}>Thử lại cùng mã sắp xếp</button></aside>}
 
- <DraggableTables rows={tables} disabled={deletePending||disabled||busy||!!pending||!!orderPending||storageError||!!edit} onChange={next=>{setTables(next);setError('');setMessage('');}} render={t=><><div className="sortable-table-name"><h3>{t.name}</h3><p title={t.busy?'Bàn đang có khách hoặc món bếp chưa xong':undefined}>{!t.is_active?'Ngừng sử dụng':t.busy?'Đang phục vụ':'Trống'}</p></div><div className="catalog-row-actions"><button className="table-edit-button" aria-label={`Sửa ${t.name}`} title={t.busy?'Xử lý xong đơn của bàn trước khi sửa':`Sửa ${t.name}`} disabled={deletePending||disabled||busy||dirty||!!pending||!!orderPending||storageError||t.busy} onClick={()=>start(t)}>Sửa</button><button className="catalog-delete-button" aria-label={`Xóa bàn ${t.name}`} aria-haspopup="dialog" title={t.busy?'Bàn đang phục vụ, chưa thể xóa':`Xóa ${t.name}`} disabled={deletePending||disabled||busy||dirty||!!pending||!!orderPending||!!edit||storageError||t.busy} onClick={()=>deletion.current?.open({id:t.id,name:t.name,version:t.version})}>Xóa</button></div></>}/>
+ {controls}
+ <DraggableTables rows={visible} disabled={filtered||deletePending||disabled||busy||!!pending||!!orderPending||storageError||!!edit} onChange={next=>{setTables(next);setError('');setMessage('');}} render={t=><><div className="sortable-table-name"><h3>{t.name}</h3><p className="catalog-state" data-state={state(t)} title={t.busy?'Bàn đang có khách hoặc món bếp chưa xong':undefined}>{!t.is_active?'Ngừng sử dụng':t.busy?'Đang phục vụ':'Trống'}</p></div><div className="catalog-row-actions"><CatalogSwitch label={`Sử dụng ${t.name}`} checked={t.is_active} disabled={deletePending||disabled||busy||dirty||!!pending||!!orderPending||storageError||!!edit||t.busy} onChange={active=>void save({requestId:crypto.randomUUID(),tableId:t.id,version:t.version,name:t.name,active})}/><button aria-haspopup="dialog" className="table-edit-button" aria-label={`Sửa ${t.name}`} title={t.busy?'Xử lý xong đơn của bàn trước khi sửa':`Sửa ${t.name}`} disabled={deletePending||disabled||busy||dirty||!!pending||!!orderPending||storageError||t.busy} onClick={()=>start(t)}>Sửa</button><button className="catalog-delete-button" aria-label={`Xóa bàn ${t.name}`} aria-haspopup="dialog" title={t.busy?'Bàn đang phục vụ, chưa thể xóa':`Xóa ${t.name}`} disabled={deletePending||disabled||busy||dirty||!!pending||!!orderPending||!!edit||storageError||t.busy} onClick={()=>deletion.current?.open({id:t.id,name:t.name,version:t.version})}><DeleteIcon/></button></div></>}/>
 
 
- {!adding&&error&&<p role="alert">{error}</p>}{message&&<Toast message={message}/>}</section>;
+ {!edit&&error&&<p role="alert">{error}</p>}{message&&<Toast message={message}/>}</section>;
 }

@@ -8,6 +8,7 @@ try{
  if(path==='/auth/v1/token')body={access_token:'mock',refresh_token:'refresh',token_type:'bearer',expires_in:3600,user:{id:'popup-owner',email:'owner@example.test',aud:'authenticated',role:'authenticated'}};
  else if(path==='/auth/v1/user')body={id:'popup-owner',email:'owner@example.test'};
  else if(path.endsWith('/get_my_access'))body=mockAccess({name:'Chủ quán',role:'chu'});
+ else if(path.endsWith("/list_drink_tickets"))body=[];
  else if(path==='/rest/v1/menu_items'||path.endsWith('/list_menu_management'))body=menu;
  else if(['/rest/v1/orders','/rest/v1/table_sessions'].includes(path))body=[];
  else if(path==='/rest/v1/restaurant_tables')body=[{id:1,name:'Bàn 1'}];
