@@ -59,7 +59,7 @@ try{for(const scenario of ['shared','separate','lost','lost-separate','sync','of
  // Cancel the original food through the other table; all group totals change.
  await card(1).click();await page.getByRole('button',{name:'Hủy Bún riêu',exact:true}).click();const cancel=page.getByRole('dialog',{name:'Xác nhận hủy Bún riêu',exact:true});await cancel.getByRole('button',{name:'Xác nhận hủy món',exact:true}).click();await cancel.waitFor({state:'hidden'});assert.match(await page.locator('.pos-total-line').innerText(),/6\.000đ/);
  // Pay each remaining bill from either member; final payment releases every table.
- for(let count=0;count<2&&sessions.length;count++){await page.getByRole('button',{name:/^Thanh toán(?: Bill \d+)?$/}).first().click();const pay=page.getByRole('dialog',{name:/^Thanh toán Bàn 1/});await pay.waitFor();await pay.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).click();await pay.waitFor({state:'hidden'});}
+ for(let count=0;count<2&&sessions.length;count++){await page.getByRole('button',{name:/^Thanh toán(?: Bill \d+)?$/}).first().click();const pay=page.getByRole('dialog',{name:/^Thanh toán Bàn 1/});await pay.waitFor();await pay.getByRole('button',{name:'Xác nhận',exact:true}).click();await pay.waitFor({state:'hidden'});}
  assert.equal(sessions.length,0);assert.equal(links.length,0);await page.locator('.table-card').first().waitFor();for(const n of [1,2,3])assert.match(await card(n).innerText(),/Trống/);assert.deepEqual(errors,[]);
  await context.close();console.log('PASS linked tables UI '+scenario+': +/- picker, occupied popup, empty direct link, both cards/second screen, alias add/cancel/payment and final release');
  }

@@ -75,7 +75,7 @@ try {
  const dialog=page.locator('.payment-dialog');
  assert.equal(await dialog.getByLabel('Giảm giá',{exact:true}).count(),0);
  await dialog.getByLabel('Tiền khách đưa',{exact:true}).fill('20000');
- await dialog.getByRole('button',{name:'Xác nhận thu tiền mặt',exact:true}).click();
+ await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
  await dialog.getByRole('button',{name:'Thử lại cùng mã',exact:true}).waitFor();
  assert.equal(bills.length,1);
  await dialog.getByRole('button',{name:'Đóng',exact:true}).click();

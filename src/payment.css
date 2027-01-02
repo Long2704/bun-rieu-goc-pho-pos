@@ -28,10 +28,11 @@
 .payment-sheet .payment-methods>button{transition:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:46px;margin:0;padding:10px 8px;border:1px solid #ddd;background:#fff;color:#555;font-size:14px;font-weight:600}
 .payment-sheet .payment-methods>button[aria-pressed=true]{border-color:#0066cc;background:#eaf3ff;color:#0066cc}
 .payment-sheet .payment-cash-label{margin:0 0 7px;font-size:13px;color:#555;font-weight:500}
-.payment-sheet .payment-cash-input{position:relative}
-.payment-sheet .payment-cash-input input{margin:0;min-height:52px;padding:12px 38px 12px 14px;border-radius:9px;border:1px solid #d9e0e8;text-align:right;font-size:21px;font-weight:650;line-height:1.3;color:#171717;font-variant-numeric:tabular-nums}
-.payment-sheet .payment-cash-input>span{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:15px;color:#777;pointer-events:none}
-.payment-sheet .payment-cash-input input:focus-visible{outline:2px solid #0066cc;outline-offset:1px}
+.payment-sheet .payment-cash-input{display:flex;align-items:center;justify-content:center;gap:0;margin:0;box-sizing:border-box;width:100%;padding:0 12px;min-height:46px;border:1px solid #e5c6a8;border-radius:9px;background:#fffefb;cursor:text}
+.payment-sheet .payment-cash-input input,.payment-sheet .payment-cash-input>span{font-family:inherit;font-weight:650;font-size:21px;line-height:1.3;font-variant-numeric:tabular-nums;margin:0;padding:0}
+.payment-sheet .payment-cash-input input{min-width:0;min-height:44px;border:none;text-align:center;outline:none;box-shadow:none}
+.payment-sheet .payment-cash-input:focus-within{outline:2px solid #ce5609;outline-offset:1px}
+
 .payment-sheet .payment-change{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0 0;font-size:13px;color:#777}
 .payment-sheet .payment-change strong{font-size:18px;color:#171717;font-variant-numeric:tabular-nums}
 .payment-sheet .payment-transfer-note{margin:0;padding:12px;border-radius:8px;background:#f7f9fc;color:#526477;font-size:13px;line-height:1.6}
@@ -69,7 +70,6 @@
 .payment-sheet .payment-body>.payment-amount>small{flex-basis:100%;margin:0}
 .payment-sheet .payment-methods{margin-bottom:12px;gap:8px}
 .payment-sheet .payment-methods>button{min-height:42px;padding:8px}
-.payment-sheet .payment-cash-input input{min-height:44px;padding-top:8px;padding-bottom:8px}
 .payment-sheet .payment-change{padding-top:8px}
 .payment-sheet .payment-footer{padding-top:10px}
 
@@ -78,12 +78,9 @@
 .payment-sheet .cash-options button[aria-pressed=true]{color:#943a08;background:#fff0dd;border:1px solid #ce5609}
 .payment-sheet .payment-body .payment-change{margin-top:12px;border-top:1px solid #ecd5c0;padding-top:12px;font-weight:600}
 .payment-sheet .payment-body .payment-change strong{font-size:21px}
-.payment-sheet .cash-options button {min-width:0;min-height:44px;padding:6px;font-size:15px;font-variant-numeric:tabular-nums}
+.payment-sheet .cash-options button {margin:0;width:100%;min-width:0;min-height:44px;padding:6px;font-size:15px;font-variant-numeric:tabular-nums}
 
-.payment-sheet .payment-cash-input input {width:100%;box-sizing:border-box;padding-right:calc(4ch + 20px);font-size:20px}
-.payment-sheet .payment-cash-input input:placeholder-shown{padding-right:14px}
 .payment-sheet .payment-cash-input input::placeholder{color:#775844;opacity:1}
-.payment-sheet .payment-cash-input>span {font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
 
 .payment-sheet .manual-rebate{margin:10px 0;padding:10px 12px;background:#fff7ed;border:1px solid #ecd5c0;border-radius:12px;color:#54270f}
 .payment-sheet .manual-rebate summary{cursor:pointer;font-size:14px;font-weight:650}
