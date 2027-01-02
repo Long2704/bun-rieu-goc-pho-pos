@@ -1,3 +1,5 @@
+import ComboBadge,{comboQty} from './ComboBadge';
+import {editable} from './combo';
 import {combo,tagged,mark} from './combo';
 import {QueueOverview,TicketClock,TicketTitle} from './QueueOverview';
 import {kitchenLines} from './order-model';
@@ -547,7 +549,7 @@ function App(){
  <div className={`workspace-heading${view==='kitchen'?' kitchen-heading':''}`}><div><div className={`workspace-title-row${showTableMap?' table-map-title-row':''}`}><h1>{titles[view]}</h1><TableAnnouncement
   key={`${session.user.id}:${profile.role}`} value={profile.table_announcement} canManage={profile.role==='admin'||profile.role==='thu_ngan'} online={online} visible={showTableMap}/>{view==='kitchen'&&<KitchenTools key={`kitchen-tools:${session!.user.id}`} orders={cooking} ready={!!lastSync} syncControl={syncControl}/>} {kitchenHeader&&logoutControl}</div>{showTableMap&&<p className="table-page-subtitle">Quản lý trạng thái bàn và phục vụ</p>}</div></div>
  {syncError&&<aside className="notice error-notice" role="alert">{syncError}</aside>}
- {pending&&!sending&&<aside className="notice" role="status"><strong>Đơn chờ xác nhận — {placeName(pending.tableId)}</strong><ul>{pending.items.map((i,n)=><li key={n}>{i.qty} × {menu.find(m=>m.id===i.menu_item_id)?.name??i.menu_item_id}{i.note&&` · ${i.note}`}</li>)}</ul><p>Giữ nguyên mã gửi để tránh trùng đơn.</p><button disabled={sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy} onClick={()=>void sendOrder()}>Thử gửi lại đơn này</button></aside>}
+ {pending&&!sending&&<aside className="notice" role="status"><strong>Đơn chờ xác nhận — {placeName(pending.tableId)}</strong><ul>{pending.items.map((i,n)=><li key={n}>{i.qty} × {menu.find(m=>m.id===i.menu_item_id)?.name??i.menu_item_id}<ComboBadge count={comboQty(i)} qty={i.qty}/>{editable(i.note??"")&&<small> · {editable(i.note??"")}</small>}</li>)}</ul><p>Giữ nguyên mã gửi để tránh trùng đơn.</p><button disabled={sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy} onClick={()=>void sendOrder()}>Thử gửi lại đơn này</button></aside>}
  {tablePending&&view!=='tables'&&<aside className="notice" role="status">Có cập nhật bàn đang chờ. <button onClick={()=>navigate('tables')}>Mở quản lý bàn</button></aside>}
  {menuPending&&view!=='menu'&&<aside className="notice" role="status">Có cập nhật thực đơn cần kiểm tra. <button onClick={()=>navigate('menu')}>Mở quản lý thực đơn</button></aside>}
  {(transferPending||billPending||cancelTablePending||itemCancelBusy||paymentPending)&&view!=='service'&&view!=='invoices'&&<aside className="notice" role="status">Có thao tác hoặc thanh toán đang chờ. <button onClick={()=>navigate('service')}>Kiểm tra thao tác chờ</button></aside>}

@@ -1,3 +1,5 @@
+import ComboBadge,{comboQty} from './ComboBadge';
+import {editable} from './combo';
 import {combo,tagged} from './combo';
 import Toast from './Toast';
 import {placeLabel} from './order-model';
@@ -63,7 +65,7 @@ export default function BillPanel({userId,table,sessions,disabled,onPending,onCh
  <p className="bill-source-summary">Bill {draft.from} · {draft.items.reduce((sum,i)=>sum+i.qty,0)} món · <strong>{money(sourceTotal)}</strong></p>
  <div className="bill-select-actions"><button type="button" onClick={()=>{setAmounts({});setIds(draft.items.map(i=>i.id));}}>Chọn tất cả dòng</button><button type="button" onClick={()=>setIds([])}>Bỏ chọn dòng</button></div>
  {!draft.items.length&&<p role="status">Bill này không còn món chưa thanh toán. Chọn bill nguồn khác.</p>}
- {draft.items.map(i=><div key={i.id}><label className="checkbox-label"><input type="checkbox" checked={ids.includes(i.id)} onChange={e=>setIds(v=>e.target.checked?[...v,i.id]:v.filter(id=>id!==i.id))}/><span>{i.qty} × {i.name} — {money(i.price*i.qty)}{i.note&&<small> · {i.note}</small>}</span></label>
+ {draft.items.map(i=><div key={i.id}><label className="checkbox-label"><input type="checkbox" checked={ids.includes(i.id)} onChange={e=>setIds(v=>e.target.checked?[...v,i.id]:v.filter(id=>id!==i.id))}/><span>{i.qty} × {i.name} — {money(i.price*i.qty)}<ComboBadge count={comboQty(i)} qty={i.qty}/>{editable(i.note??"")&&<small> · {editable(i.note??"")}</small>}</span></label>
  {ids.includes(i.id)&&i.qty>1&&<label>Số lượng chuyển · {i.name}
  <select value={quantity(i)} onChange={e=>setAmounts(prev=>({...prev,[i.id]:Number(e.target.value)}))}>
  {Array.from({length:i.qty},(_,n)=><option key={n+1} value={n+1}>{n+1} / {i.qty}</option>)}

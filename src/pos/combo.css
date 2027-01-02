@@ -10,3 +10,32 @@
 .gp-picker button:disabled{opacity:.5}
 .gp-picker .gp-combo-qty{justify-content:center}
 .gp-picker textarea{box-sizing:border-box;font:inherit;line-height:1.4;resize:vertical}
+.gp-picker{box-sizing:border-box;padding:12px 16px 22px;margin:0 auto;overscroll-behavior:contain}
+.gp-picker .gp-hero,.gp-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;border-radius:16px;background:linear-gradient(110deg,#71300f,#a43d08);color:white}
+.gp-summary{margin:8px 14px 12px;background:#fff0d9;color:#6f310d;border:1px solid #efcd9c;font-size:15px}
+.gp-picker .gp-hero div,.gp-summary div{display:grid;gap:3px;margin:0}
+.gp-hero div:last-child,.gp-summary div:last-child{text-align:right;white-space:nowrap}
+.gp-picker .gp-hero h3,.gp-hero strong{font-size:17px;line-height:1.25;color:white}
+.gp-hero small{font-size:13px;color:#ffe4c2}
+.gp-summary small{font-size:13px;color:#905120}
+.gp-picker h4{margin:15px 0 8px;font-size:15px}
+.gp-picker .gp-bowls,.gp-picker .gp-drinks,.gp-picker .gp-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin:0}
+.gp-picker .gp-drinks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gp-picker .gp-drinks:has(>button:nth-child(8):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+.gp-picker .gp-drinks:has(>button:nth-child(8):last-child) button{grid-column:span 2}
+.gp-picker .gp-drinks:has(>button:nth-child(8):last-child) button:nth-last-child(-n+2){grid-column:span 3}
+.gp-picker button{margin:0;display:flex;align-items:center;justify-content:center;text-align:center;text-wrap:balance;white-space:normal;line-height:1.25;font-weight:600;padding:7px 4px;min-height:44px;box-sizing:border-box}
+.gp-picker .gp-bowls button{min-height:56px;font-size:15px}
+.gp-picker button[aria-pressed=true]{background:#b94408;border-color:#ad3905;color:#fff}
+.gp-picker .gp-notes{margin:15px 0 8px}
+.gp-picker .gp-notes label{margin:0;min-width:0;font-weight:600}
+.gp-picker .gp-notes label:only-child{grid-column:1/-1}
+.gp-picker textarea{margin:6px 0 0;font-size:16px;font-weight:400;line-height:1.35;padding:9px}
+.gp-picker .gp-combo-qty{gap:14px;margin:12px 0}
+.gp-picker .gp-combo-qty button{width:44px;font-size:20px}
+.gp-picker .gp-combo-qty b{min-width:65px;text-align:center}
+.gp-picker button.primary{min-height:48px;font-size:16px;margin:0}
+@media(max-width:355px){
+ .gp-picker .gp-drinks,.gp-picker .gp-drinks:has(>button:nth-child(8):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gp-picker .gp-drinks button{grid-column:auto!important}
+}

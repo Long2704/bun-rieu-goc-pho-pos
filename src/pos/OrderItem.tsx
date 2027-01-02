@@ -1,3 +1,4 @@
+import ComboBadge, {comboQty} from '../ComboBadge';
 import {editable,keepCombo} from '../combo';
 import QuickNotes from './QuickNotes';
 import POSIcon from './POSIcon';
@@ -19,6 +20,7 @@ export default function OrderItem({ line, onTakeaway, disabled, onChange, onNote
       <span className="pos-order-art"><POSIcon name={product.category==='do_uong'?'cup':'plate'}/></span>
       <div className="pos-order-item-body">
         <div className="pos-order-item-heading"><h2>{product.name}</h2></div>
+        <ComboBadge count={comboQty(line)} qty={line.qty}/>
         <div className="pos-order-item-bottom">
           <strong>{formatMoney(product.price*qty)}</strong>
           <QuantityControl name={product.name} qty={qty} disabled={disabled} increaseDisabled={product.is_out} onIncrease={()=>onChange(1)} onDecrease={()=>onChange(-1)}/>

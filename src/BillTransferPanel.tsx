@@ -1,3 +1,5 @@
+import ComboBadge,{comboQty} from './ComboBadge';
+import {editable} from './combo';
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import ConfirmDialog from './ConfirmDialog';
@@ -38,7 +40,7 @@ export default forwardRef<BillTransferHandle,Props>(function BillTransferPanel({
  }
  return <>{message&&<Toast message={message}/>}{storageError&&<p role="alert">Không đọc được yêu cầu chuyển bill chờ. Không xóa dữ liệu trình duyệt; liên hệ hỗ trợ.</p>}{pending&&!open&&createPortal(<aside className="bill-transfer-recovery" role="status">Chuyển Bill {pending.billNo} đang chờ xác nhận. <button onClick={()=>setOpen(true)}>Kiểm tra chuyển bill</button></aside>,document.body)}
  <ConfirmDialog className="bill-transfer-dialog" open={open} title="Chuyển bill sang bàn khác" danger={false} busy={busy} error={error} confirmDisabled={!shown?.to||(!pending&&disabled)||!navigator.onLine} confirmLabel={pending?'Thử lại cùng mã chuyển bill':'Xác nhận chuyển bill'} onConfirm={()=>void transfer()} onClose={()=>{setOpen(false);if(!pending)setDraft(null);}}>
- {shown&&<><p><strong>{shown.fromName} · Bill {shown.billNo}</strong></p><ul className="bill-transfer-items">{shown.items.map(i=><li key={i.id}>{i.qty} × {i.name}<strong>{money(i.qty*i.price)}</strong>{i.note&&<small>{i.note}</small>}</li>)}</ul><p>Tổng bill: <strong>{money(shown.items.reduce((sum,i)=>sum+i.price*i.qty,0))}</strong></p>
+ {shown&&<><p><strong>{shown.fromName} · Bill {shown.billNo}</strong></p><ul className="bill-transfer-items">{shown.items.map(i=><li key={i.id}>{i.qty} × {i.name}<strong>{money(i.qty*i.price)}</strong><ComboBadge count={comboQty(i)} qty={i.qty}/>{editable(i.note??"")&&<small> · {editable(i.note??"")}</small>}</li>)}</ul><p>Tổng bill: <strong>{money(shown.items.reduce((sum,i)=>sum+i.price*i.qty,0))}</strong></p>
  {pending?<p>Đến {shown.toName}. Giữ nguyên mã để kiểm tra, không chuyển lại lần nữa.</p>:<label>Bàn nhận bill<select aria-label="Bàn nhận bill" value={shown.to||''} disabled={busy||disabled} onChange={e=>{const to=Number(e.target.value),next=tables.find(t=>t.id===to);setDraft({...shown,to,toName:next?.name??'',targetSession:sessions.find(s=>s.table_id===to)?.id??null});}}><option value="">Chọn bàn đích</option>{tables.filter(t=>t.id!==shown.from&&t.id>0).map(t=><option key={t.id} value={t.id}>{t.name} · {sessions.some(s=>s.table_id===t.id)?'Có khách, nhận bill riêng':'Trống'}</option>)}</select></label>}
  <p>Các bill khác giữ ở bàn cũ. Bàn đích nhận bill riêng; món đang làm được cập nhật vị trí cho bếp.</p></>}
  </ConfirmDialog></>;

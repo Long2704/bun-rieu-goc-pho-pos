@@ -39,16 +39,18 @@ export function ComboPicker({p,done}:{p:ComboProps;done:()=>void}){
  const b=bowls.find(x=>x.id===food),d=drinks.find(x=>x.id===water);
  const over=[b,d].some(x=>x&&(p.qty[x.id]||0)+q>99);
  function group(items:Product[],value:string,set:(id:string)=>void){
-  return <div>{items.map(x=><button key={x.id} type="button" disabled={p.disabled} aria-pressed={value===x.id} onClick={()=>set(x.id)}>{x.name}</button>)}</div>
+  return <div className={items===bowls?"gp-bowls":"gp-drinks"}>{items.map(x=><button key={x.id} type="button" disabled={p.disabled} aria-pressed={value===x.id} onClick={()=>set(x.id)}>{x.name}</button>)}</div>
  }
  return <div className="gp-picker">
- <h3>Combo Truyền thống · 69.000đ</h3>
- <small>1 tô + 1 thức uống · giảm 4.000đ</small>
+ <header className="gp-hero"><div><h3>Combo Truyền thống</h3><small>1 tô + 1 thức uống</small></div><div><strong>69.000đ</strong><small>Giảm 4.000đ</small></div></header>
+ <h4>Chọn tô</h4>
  {group(bowls,food,setFood)}
- <b>Chọn nước</b>{group(drinks,water,setWater)}
- {[b,d].map(x=>x&&<label key={x.id}>Ghi chú chung
- <textarea rows={3} aria-label={`Ghi chú chung cho ${x.name}`} placeholder={d ? x.name : undefined} maxLength={350} disabled={p.disabled} value={edits[x.id]??plain(p.notes[x.id])} onChange={e=>setEdits({...edits,[x.id]:e.target.value})}/></label>)}
- <div className="gp-combo-qty"><button onClick={()=>setQ(Math.max(1,q-1))}>−</button><b>{q} phần</b><button onClick={()=>setQ(Math.min(99,q+1))}>+</button></div>
+ <h4>Chọn nước</h4>{group(drinks,water,setWater)}
+ <div className="gp-notes">
+ {[b,d].map((x,i)=>x&&<label key={x.id}>{i?'Ghi chú nước':'Ghi chú tô'}
+ <textarea rows={2} aria-label={`Ghi chú chung cho ${x.name}`} placeholder={i?'Ít đá, ly riêng…':'Ít bún, không hành…'} maxLength={350} disabled={p.disabled} value={edits[x.id]??plain(p.notes[x.id])} onChange={e=>setEdits({...edits,[x.id]:e.target.value})}/></label>)}
+ </div>
+ <div className="gp-combo-qty"><button aria-label="Bớt combo" disabled={q<=1} onClick={()=>setQ(Math.max(1,q-1))}>−</button><b>{q} phần</b><button aria-label="Thêm một combo" disabled={q>=99} onClick={()=>setQ(Math.min(99,q+1))}>+</button></div>
  <button className="primary" disabled={p.disabled||!b||!d||over} onClick={()=>{if(b&&d){applyPair({...p,onNote:(id,n)=>p.onNote(id,mark(edits[id]??n,tagged(n)))},b,d,q,true);done()}}}>{over?'Tối đa 99 mỗi món':'Thêm combo · '+formatMoney(69000*q)}</button>
  </div>
 }
