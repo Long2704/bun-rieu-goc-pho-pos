@@ -41,3 +41,16 @@
  .app-navigation .management-menu>summary:focus-visible{outline:2px solid #b94a09;outline-offset:-2px}
  .app-navigation .management-menu[open]>summary:focus-visible{outline:2px solid #ffcf97;outline-offset:-4px}
 }
+.app-navigation .navigation-icon{flex:none;width:23px;height:23px}
+@media(max-width:1023px){
+ .app-navigation .management-dropdown section button{gap:6px;min-height:87px;border-color:#efdfce;box-shadow:0 2px 4px #683b1206}
+ .app-navigation .management-dropdown section .navigation-icon{
+  box-sizing:border-box;width:40px;height:40px;padding:8px;border-radius:13px;
+  background:linear-gradient(140deg,#fff0dc,#ffdfb9);color:#b34608
+ }
+ .app-navigation .management-dropdown section+section .navigation-icon{
+  background:linear-gradient(140deg,#e9f7f2,#cfece3);color:#186456
+ }
+ .app-navigation .station-icon b{left:78%;top:-6px}
+ .app-navigation nav>button[aria-pressed=true] .navigation-icon path:first-child{fill-opacity:.28}
+}
