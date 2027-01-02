@@ -1135,3 +1135,6 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled) {
 .bill-transfer-items small{flex-basis:100%;color:#89664a}
 .bill-transfer-recovery{position:fixed;z-index:100;bottom:100px;left:16px;right:16px;background:#fff3df;border:1px solid #e9bf91;border-radius:12px;padding:12px;box-shadow:0 4px 16px #54260d20}
 .pos-bill-heading button{margin-left:0}
+.pos-draft-row .pos-saved-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pos-draft-row .pos-line-note textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:9px;border:1px solid #e5cdb9;border-radius:10px;background:#fffefb;color:inherit;font:inherit;font-size:16px;resize:vertical}
+.pos-draft-row .draft-presets summary{padding:10px 0;cursor:pointer;font-size:14px;font-weight:600;color:#84411f}

@@ -16,7 +16,7 @@ try{
   else if(path==='/rest/v1/orders')body=orders.filter(o=>o.kitchen_relevant&&o.status==='cooking').map(o=>({...o,table_sessions:{table_id:1,closed_at:null}}));
   else if(path.endsWith('/save_menu_selection_snapshot'))return route.fulfill({status:404,json:{code:'PGRST202',message:'Legacy test server'}});
   else if(path.endsWith('/save_menu_selection')){const p=req.postDataJSON();saves.push(p);let o=orders.find(o=>o.request_id===p.p_request_id);if(!o){o={id:'o'+orders.length,session_id:'s',request_id:p.p_request_id,is_draft:true,status:'cooking',kitchen_relevant:false,created_at:new Date().toISOString(),order_items:p.p_items.map((i,n)=>({...([food,drink].find(m=>m.id===i.menu_item_id)),...i,id:'i'+orders.length+'-'+n,paid:false,bill_no:1}))};orders.push(o);}body=o.id;if(abortSave){abortSave=false;await route.abort('failed');return;}}
-  else if(path.endsWith('/list_drink_tickets'))body=[];else if(path.endsWith('/notify_service_order')){const p=req.postDataJSON();notifications.push(p);const pending=orders.filter(o=>p.p_order_ids.includes(o.id)&&o.is_draft),anchor=pending[0];for(const o of pending){if(o!==anchor){anchor.order_items.push(...o.order_items.filter(i=>i.category!=='do_uong'&&!i.cancelled_at&&!i.paid));o.order_items=o.order_items.filter(i=>i.category==='do_uong'||i.cancelled_at||i.paid);}o.is_draft=false;o.kitchen_relevant=o===anchor;o.status=o===anchor?'cooking':'done';}body=p.p_request_id;}
+  else if(path.endsWith('/list_drink_tickets'))body=[];else if(path.endsWith('/notify_service_order')){const p=req.postDataJSON();notifications.push(p);const pending=orders.filter(o=>p.p_order_ids?.includes(o.id)&&o.is_draft),anchor=pending[0];for(const o of pending){if(o!==anchor){anchor.order_items.push(...o.order_items.filter(i=>i.category!=='do_uong'&&!i.cancelled_at&&!i.paid));o.order_items=o.order_items.filter(i=>i.category==='do_uong'||i.cancelled_at||i.paid);}o.is_draft=false;o.kitchen_relevant=o===anchor;o.status=o===anchor?'cooking':'done';}body=p.p_request_id;}
   else if(path.endsWith('/cancel_order_item')){const p=req.postDataJSON(),i=orders.flatMap(o=>o.order_items).find(i=>i.id===p.p_item_id);i.cancelled_at=new Date().toISOString();body=null;}
   else if(path.endsWith('/edit_saved_menu_selection')){const p=req.postDataJSON(),i=orders.flatMap(o=>o.order_items).find(i=>i.id===p.p_item_id);i.qty=p.p_qty;i.note=p.p_note;body={ok:true};}
   else throw Error('Unexpected API '+path);await route.fulfill({json:body});
@@ -50,4 +50,29 @@ try{
  assert.equal(saves[0].p_items.length,2)
  assert.deepEqual(saves[0].p_items.map(item=>item.note),notes.map(text=>text+'\n[Combo 69K x1]'))
  console.log('PASS persisted combo after reload, one save and one notification')
+ await page.getByRole('button',{name:/^Bàn 1 /}).click()
+ await page.locator('.pos-saved-line[data-product-id="food"]').getByRole('button',{name:'Thêm '+food.name}).click()
+ const draft=page.locator('.pos-draft-row')
+ await draft.locator("summary").click()
+ const preset=draft.locator(".quick-notes button").first()
+ await preset.click()
+ assert.ok((await draft.locator("textarea").inputValue()).length>0)
+ await draft.locator("summary").click()
+ const bag=draft.getByRole('button',{name:/Mang về/})
+ for(const value of ['true','false','true']){
+  await bag.click()
+  assert.equal(await bag.getAttribute('aria-pressed'),value)
+ }
+ await draft.locator('textarea').fill('Ít bún\nKhông hành')
+ assert.equal(notifications.length,1)
+ assert.equal(saves.length,1)
+ await page.getByRole('button',{name:'Thông báo',exact:true}).click()
+ await page.locator('.table-card').waitFor()
+ assert.equal(notifications.length,2)
+ assert.equal(notifications[1].p_items.length,1)
+ assert.equal(notifications[1].p_items[0].is_takeaway,true)
+ assert.equal(notifications[1].p_items[0].note,'Ít bún\nKhông hành')
+ assert.equal(saves.length,1)
+ assert.deepEqual(errors,[])
+ console.log('PASS additional takeaway item, multiline note, no intermediate writes')
 }finally{await browser.close()}

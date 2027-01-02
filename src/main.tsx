@@ -98,7 +98,7 @@ function checkedAccess(data:unknown):Profile{
  if(typeof actualRole!=='string'||!roles[actualRole])throw new Error('Vai trò tài khoản chưa hợp lệ.');
  return {...p,role:actualRole==='chu'?'admin':actualRole} as Profile;
 }
-type Pending={autoOther?:boolean;notifyService?:boolean;selectionMode?:'menu'|'order';selection?:boolean;notifyOrders?:string[];expectedSession?:string;saveOnly?:boolean;checkout?:boolean;requestId:string;tableId:number;items:{menu_item_id:string;qty:number;note:string;expected_price?:number;expected_session_id?:string|null}[]};
+type Pending={autoOther?:boolean;notifyService?:boolean;selectionMode?:'menu'|'order';selection?:boolean;notifyOrders?:string[];expectedSession?:string;saveOnly?:boolean;checkout?:boolean;requestId:string;tableId:number;items:{menu_item_id:string;qty:number;note:string;is_takeaway?:boolean;expected_price?:number;expected_session_id?:string|null}[]};
 type KitchenOrder=Order&{table_sessions:{table_id:number;closed_at:string|null;table_path?:number[]}};
 const orderFields='*,order_items(*)';
 const storageKey=(user:string)=>`goc-pho-pending-v1:${user}`;
@@ -151,6 +151,7 @@ function App(){
  const [checkoutIntent,setCheckoutIntent]=useState<{user:string;tableId:number;requestId:string}|null>(null);
  const [pendingPaymentAmount,setPendingPaymentAmount]=useState<{total:number;tableId:number}|null>(null);
  const [selected,setSelected]=useState<DiningTable|null>(null);
+ const [draftTakeaway,setDraftTakeaway]=useState<Record<number,Record<string,boolean>>>({});
  const [drafts,setDrafts]=useState<Record<number,Record<string,number>>>({}),[notes,setNotes]=useState<Record<number,Record<string,string>>>({});
  const [tablePending,setTablePending]=useState(false);
  const [settling,setSettling]=useState<string|null>(null);
@@ -195,20 +196,20 @@ function App(){
  },[]);
  useEffect(()=>{
   failedRead.current={count:0,at:0};catalogSync.current={user:'',at:0};liveSync.current=0;liveSnapshot.current=null;setSharedDrinkBadge(undefined);setDrinkCount(undefined);bundledUnsupported.current=false;revisionUnsupported.current=false;catalogVersion.current=null;catalogBundled.current=false;
-  setSettling(null);setChangingPassword(false);setLoadedViews({});setTableSearch('');setTableFilter('all');setReceiptRequest(null);setProfile(null);setMenu([]);setTables([]);setDrafts({});setNotes({});setSelected(null);setPosScreen('order');setSessions([]);setCooking([]);setPending(null);setError('');setMessage('');setLastSync('');setSyncError('');
+  setSettling(null);setChangingPassword(false);setLoadedViews({});setTableSearch('');setTableFilter('all');setReceiptRequest(null);setProfile(null);setMenu([]);setTables([]);setDrafts({});setNotes({});setDraftTakeaway({});setSelected(null);setPosScreen('order');setSessions([]);setCooking([]);setPending(null);setError('');setMessage('');setLastSync('');setSyncError('');
   if(recovering){setLoading(false);return;}
   if(!session||!supabase)return;
   const user=session.user.id;let active=true;setLoading(true);
   try{
    const raw=localStorage.getItem(storageKey(user));
-   if(raw){const p:Pending=JSON.parse(raw);if(!p.requestId||!Number.isInteger(p.tableId)||!Array.isArray(p.items)||(!p.items.length&&!p.notifyOrders?.length))throw new Error();setPending(p);setDrafts({[p.tableId]:Object.fromEntries(p.items.map(i=>[i.menu_item_id,i.qty]))});setNotes({[p.tableId]:Object.fromEntries(p.items.map(i=>[i.menu_item_id,i.note]))});}
+   if(raw){const p:Pending=JSON.parse(raw);if(!p.requestId||!Number.isInteger(p.tableId)||!Array.isArray(p.items)||(!p.items.length&&!p.notifyOrders?.length))throw new Error();setPending(p);setDraftTakeaway({[p.tableId]:Object.fromEntries(p.items.filter(i=>typeof i.is_takeaway==='boolean').map(i=>[i.menu_item_id,i.is_takeaway!]))});setDrafts({[p.tableId]:Object.fromEntries(p.items.map(i=>[i.menu_item_id,i.qty]))});setNotes({[p.tableId]:Object.fromEntries(p.items.map(i=>[i.menu_item_id,i.note]))});}
   }catch{setError('Không đọc được đơn chờ gửi trên thiết bị. Không xóa dữ liệu trình duyệt; liên hệ hỗ trợ trước khi gửi lại đơn.');}
   async function load(){
    try{
     const p=await supabase!.rpc('get_my_access');
     if(p.error)throw new Error('Không đọc được quyền nhân viên. Kiểm tra migration 023 và kết nối.');
     const access=checkedAccess(p.data);
-    if(syncDataEpoch(user,access.data_epoch)){setError('');setPending(null);setDrafts({});setNotes({});}
+    if(syncDataEpoch(user,access.data_epoch)){setError('');setPending(null);setDrafts({});setNotes({});setDraftTakeaway({});}
     if(access.must_change_password){if(active){setProfile(access);setView('service');}return;}
     const [m,t]=await Promise.all([supabase!.from('menu_items').select('id,name,price,category,is_out').eq('is_active',true).order('sort').order('id'),supabase!.from('restaurant_tables').select('id,name,service_type').eq('is_active',true).order('display_order').order('id')]);
     if(m.error||t.error)throw new Error('Không tải được thực đơn hoặc danh sách bàn.');
@@ -256,7 +257,7 @@ function App(){
     return;
    }
    if(access.must_change_password){setProfile(access);setMenu([]);setTables([]);setSessions([]);setCooking([]);setSelected(null);setReceiptRequest(null);setLastSync('');return;}
-   if(syncDataEpoch(user,access.data_epoch)){setError('');setPending(null);setDrafts({});setNotes({});setSelected(null);setReceiptRequest(null);setReload(n=>n+1);return;}
+   if(syncDataEpoch(user,access.data_epoch)){setError('');setPending(null);setDrafts({});setNotes({});setDraftTakeaway({});setSelected(null);setReceiptRequest(null);setReload(n=>n+1);return;}
    setProfile(prev=>JSON.stringify(prev)===JSON.stringify(access)?prev:access);
    setView(current=>{
     if(current==='invoices'&&access.role==='bep')return 'kitchen';
@@ -382,8 +383,11 @@ function App(){
  const unavailableDraft=Object.entries(qty).some(([id,n])=>n>0&&!menu.some(m=>m.id===id&&!m.is_out));
  const locked=!!pending||sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy;
  const changeQty=useCallback((id:string,delta:number)=>{if(!selected||locked)return;const table=selected.id;
- if(delta<0){const next=Math.max(0,(qty[id]||0)+delta);setNotes(n=>{
- const old=n[table]?.[id];if(!old||tagged(old)<=next)return n;
+ if(delta<0){const next=Math.max(0,(qty[id]||0)+delta);if(!next)setDraftTakeaway(prev=>{
+ const remaining={...prev[table]};delete remaining[id];return {...prev,[table]:remaining};
+ });
+ setNotes(n=>{
+ const old=n[table]?.[id];if(!old||(next&&tagged(old)<=next))return n;
  return {...n,[table]:{...n[table],[id]:next?mark(old,next):''}};
  });}
  setDrafts(d=>({...d,[table]:{...d[table],[id]:Math.min(99,Math.max(0,(d[table]?.[id]||0)+delta))}}));},[selected?.id,locked,qty]);
@@ -399,7 +403,7 @@ function App(){
    if(!selected||(!selectedQty.length&&(!waiting.length||selection))||
      selectedQty.some(([id])=>!menu.some(item=>item.id===id&&!item.is_out))||
      (selected.id<0&&!sessions.some(s=>s.table_id===selected.id)))return;
-   payload={selection,selectionMode,autoOther,notifyService:!selection,...(!selection&&profile?.saved_menu_selections&&waiting.length?{notifyOrders:waiting.map(o=>o.id),expectedSession:waiting[0].session_id}:{}),requestId:crypto.randomUUID(),tableId:selected.id,items:selectedQty.map(([id,n])=>({menu_item_id:id,qty:n,...(profile?.linked_tables?{expected_session_id:sessions.find(s=>s.table_id===selected!.id)?.id??null}:{}),note:[orderNote.trim(),notes[selected.id]?.[id]?.trim()??''].filter(Boolean).join('\n'),expected_price:menu.find(m=>m.id===id)!.price}))};
+   payload={selection,selectionMode,autoOther,notifyService:!selection,...(!selection&&profile?.saved_menu_selections&&waiting.length?{notifyOrders:waiting.map(o=>o.id),expectedSession:waiting[0].session_id}:{}),requestId:crypto.randomUUID(),tableId:selected.id,items:selectedQty.map(([id,n])=>({menu_item_id:id,qty:n,is_takeaway:draftTakeaway[selected.id]?.[id],...(profile?.linked_tables?{expected_session_id:sessions.find(s=>s.table_id===selected!.id)?.id??null}:{}),note:[orderNote.trim(),notes[selected.id]?.[id]?.trim()??''].filter(Boolean).join('\n'),expected_price:menu.find(m=>m.id===id)!.price}))};
    if(payload.items.some(item=>item.note.length>500)){setError('Tổng ghi chú đơn và ghi chú món tối đa 500 ký tự mỗi món. Hãy rút gọn trước khi gửi.');return;}
    try{localStorage.setItem(storageKey(user),JSON.stringify(payload));}catch{setError('Không lưu được mã đơn trên thiết bị. Hãy cho phép lưu trữ trình duyệt trước khi gửi.');return;}
    setPending(payload);
@@ -423,13 +427,13 @@ function App(){
     }
     if(r.error.code==='P0001'&&r.error.message==='Mã đơn đã hết thời gian lưu. Không gửi lại đơn cũ.'){
      localStorage.removeItem(storageKey(user));
-     if(identity.current===user){setPending(null);setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));}
+     if(identity.current===user){setPending(null);setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));setDraftTakeaway(t=>({...t,[tableId]:remaining(t[tableId])}));}
      rejectedByMenu=true;
      throw new Error('Đơn cũ đã được dọn theo thời gian lưu. Không tự gửi lại; kiểm tra bàn hiện tại trước khi gọi món mới.');
     }
     if(r.error.code==='P0001'&&r.error.message==='Bàn không hoạt động.'){
      localStorage.removeItem(storageKey(user));
-     if(identity.current===user){setPending(null);setPosScreen('order');setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));setSelected(null);}
+     if(identity.current===user){setPending(null);setPosScreen('order');setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));setDraftTakeaway(t=>({...t,[tableId]:remaining(t[tableId])}));setSelected(null);}
      rejectedByMenu=true;
      throw new Error(`Đơn chưa được gửi vì bàn cũ đã ngừng hoạt động. Chọn bàn đang hoạt động và gọi lại: ${payload.items.map(i=>`${i.qty} × ${menu.find(m=>m.id===i.menu_item_id)?.name??i.menu_item_id}${i.note?' ('+i.note+')':''}`).join('; ')}.`);
     }
@@ -458,7 +462,7 @@ function App(){
    if(identity.current!==user)return;
    if(!lastRefreshOk.current){setError(`Đơn đã được lưu nhưng chưa đồng bộ. Giữ nguyên mã và bấm ${payload.selection?'Thử lưu lại':'Thử gửi lại'} để kiểm tra; không tạo đơn mới.`);return;}
    try{localStorage.removeItem(storageKey(user));}catch{/* Retained request ID is safe to retry after reload. */}
-   setPending(null);setPosScreen('order');setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));
+   setPending(null);setPosScreen('order');setDrafts(d=>({...d,[tableId]:remaining(d[tableId])}));setNotes(n=>({...n,[tableId]:remaining(n[tableId])}));setDraftTakeaway(t=>({...t,[tableId]:remaining(t[tableId])}));
    if(payload.selection&&!payload.autoOther){setPosScreen(payload.selectionMode??'order');setSelected(tables.find(t=>t.id===payload!.tableId)??null);setView('service');}else if(payload.checkout&&!payload.saveOnly){setSelected(tables.find(t=>t.id===payload!.tableId)??null);setView('service');setCheckoutIntent({user,tableId:payload.tableId,requestId:payload.requestId});}else{setSelected(null);setView('service');setTableSearch('');setTableFilter('all');}
    setMessage(`${payload.notifyService?'Đã thông báo đơn':'Đã lưu đơn'} ${tables.find(t=>t.id===payload.tableId)?.name??placeLabel(payload.tableId)}.`);
   }catch(e){if(identity.current===user)setError(rejectedByMenu?(e instanceof Error?e.message:'Thực đơn đã thay đổi. Kiểm tra lại trước khi gửi.'):`Chưa xác nhận ${payload.selection?'lưu đơn':payload.saveOnly?'lưu món':'gửi đơn'}: ${e instanceof Error?e.message:'Lỗi kết nối'}. Giữ nguyên đơn và bấm ${payload.selection?'Thử lưu lại':'Thử gửi lại'}; không tạo đơn mới.`);}
@@ -569,7 +573,9 @@ function App(){
  return <button className={`table-card ${!hasGuests?'is-empty':status==='Bếp đang làm'?'is-cooking':'is-ready'}${isPriority?' is-priority':''}`} data-table-id={t.id} key={t.id} title={`${t.name} · ${status}${isPriority?' · Phiếu bếp sớm nhất':''}`} disabled={!lastSync||justPaid} onClick={()=>{rememberTableScroll();tableMotion(t.id,()=>{setSelected(t);setPosScreen(localSessions.some(session=>session.orders.length)?'order':'menu');setMessage('');});}}><div className="table-card-heading"><span className="table-card-icon" aria-hidden="true"><PosIcon name={isPriority?'guests':'diningTable'}/></span><strong>{t.name}</strong></div>{!justPaid&&amount>0&&<span className="table-total">{money(amount)}</span>}<span className="table-state">{lastSync?<>{hasGuests&&<PosIcon name="guests"/>}{justPaid?'Đã thu':hasGuests?'Có khách':'Trống'}</>:null}</span>{hasGuests&&<span className="visually-hidden">{status}</span>}{activeSession&&!justPaid&&<TableProgress orders={activeSession.orders} other={autoSaveItems} drinkCount={liveSnapshot.current?.drinkCounts ? liveSnapshot.current.drinkCounts[activeSession.id]??0 : undefined}/>}
  {linked&&<small className="table-link-badge">Gộp với {linked.filter(id=>id!==t.id).map(placeName).join(', ')}</small>}{hasUnsentItems&&(hasSavedUnsent||!known)&&<small className="notice-pending">Có món chưa xác nhận</small>}{hasGuests&&<TableOpenedTime value={activeSession?.opened_at}/>}</button>;
  })}</div>{!visibleTables.length&&<div className="empty-state"><h3>Không tìm thấy bàn</h3><p>Thử đổi từ khóa hoặc bộ lọc.</p></div>}</section></div>}
- {selected&&<ServiceWorkspace preventSavedReduction={profile.role==='admin_phu'} restrictServedCancellation={['phuc_vu','thu_ngan','bep'].includes(profile.role)} saveSelections={!!profile.saved_menu_selections} selectionPending={!!pending?.selection&&pending.tableId===selected.id} onSaveSelection={(note,mode)=>void sendOrder(note,true,mode)} linkedTableNames={linkedNames} key={`${session!.user.id}:${selected.id}`} userId={session!.user.id} table={selected} sessionId={selectedSession?.id??null} mode={posScreen} onMode={setPosScreen} groups={groupCatalog?.groups} products={groupedMenu} qty={qty} notes={notes[selected.id]??{}} orders={currentOrders} orderNeedsNotice={orderNeedsNotice} savedTotal={savedTotal(byTable.get(selected.id)??[],selected.id)} disabled={locked} sending={sending} retry={pending?.tableId===selected.id} requestId={pending?.tableId===selected.id?pending.requestId:undefined} pendingPaymentAmount={pendingPaymentAmount?.tableId===selected.id?pendingPaymentAmount.total:null} canCancel={canCancel} canPay={canPay} paymentReady={online&&paymentReady} paymentPending={paymentPending} tableActionsVisible={(canTransfer||canSplit||canCancelTable)&&!!(currentOrders.length||transferPending||billPending||cancelTablePending)} onClose={note=>{if(Object.entries(qty).some(([id,n])=>n>0&&autoSaveItems.has(id)))void sendOrder(note,true,'order',true);else tableMotion(selected.id,()=>setSelected(null));}} onChange={changeQty} onNote={changeNote} onClear={()=>{setDrafts(current=>({...current,[selected.id]:{}}));setNotes(current=>({...current,[selected.id]:{}}));}} onSend={note=>void sendOrder(note)} onTransferBill={canTransfer&&canSplit&&selected.id>0?billNo=>billTransferController.current?.open(billNo):undefined} onPayBill={billNo=>{if(navigator.onLine)paymentController.current?.open(billNo);}} onPay={()=>{if(navigator.onLine)paymentController.current?.open();}} onBusy={setItemCancelBusy} onSavedChanged={async()=>{if(!await refreshAffected(selectedSession?.id))throw new Error('Chưa đồng bộ được thay đổi món.');}} sendDisabled={!online||sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy||(!pending&&((!count&&!currentOrders.some(orderNeedsNotice))||!lastSync||unavailableDraft))||!!pending&&pending.tableId!==selected.id} feedback={<><OfflineNotice online={online} lastSync={lastSync}/>{pendingPaymentAmount&&pendingPaymentAmount.tableId!==selected.id&&<aside className="notice" role="status">Thanh toán {placeName(pendingPaymentAmount.tableId)} đang chờ. Mở Kiểm tra thanh toán để đối chiếu.</aside>}{error&&<aside className="notice error-notice" role="alert">{error}</aside>}{syncError&&<aside className="notice error-notice" role="alert">{syncError}</aside>}{unavailableDraft&&!pending&&<aside role="alert" className="notice error-notice">Có món đã hết hoặc ngừng bán. Chọn lại trước khi gửi.</aside>}{pending&&!sending&&!pending.selection&&<aside className="notice" role="status">Đơn chờ xác nhận — {placeName(pending.tableId)}. Giữ nguyên yêu cầu để tránh trùng đơn.</aside>}</>}/>}
+ {selected&&<ServiceWorkspace takeaway={draftTakeaway[selected.id]??{}} onTakeaway={(id,value)=>{
+  if(!locked)setDraftTakeaway(t=>({...t,[selected.id]:{...t[selected.id],[id]:value}}));
+ }} preventSavedReduction={profile.role==='admin_phu'} restrictServedCancellation={['phuc_vu','thu_ngan','bep'].includes(profile.role)} saveSelections={!!profile.saved_menu_selections} selectionPending={!!pending?.selection&&pending.tableId===selected.id} onSaveSelection={(note,mode)=>void sendOrder(note,true,mode)} linkedTableNames={linkedNames} key={`${session!.user.id}:${selected.id}`} userId={session!.user.id} table={selected} sessionId={selectedSession?.id??null} mode={posScreen} onMode={setPosScreen} groups={groupCatalog?.groups} products={groupedMenu} qty={qty} notes={notes[selected.id]??{}} orders={currentOrders} orderNeedsNotice={orderNeedsNotice} savedTotal={savedTotal(byTable.get(selected.id)??[],selected.id)} disabled={locked} sending={sending} retry={pending?.tableId===selected.id} requestId={pending?.tableId===selected.id?pending.requestId:undefined} pendingPaymentAmount={pendingPaymentAmount?.tableId===selected.id?pendingPaymentAmount.total:null} canCancel={canCancel} canPay={canPay} paymentReady={online&&paymentReady} paymentPending={paymentPending} tableActionsVisible={(canTransfer||canSplit||canCancelTable)&&!!(currentOrders.length||transferPending||billPending||cancelTablePending)} onClose={note=>{if(Object.entries(qty).some(([id,n])=>n>0&&autoSaveItems.has(id)))void sendOrder(note,true,'order',true);else tableMotion(selected.id,()=>setSelected(null));}} onChange={changeQty} onNote={changeNote} onClear={()=>{setDrafts(current=>({...current,[selected.id]:{}}));setNotes(current=>({...current,[selected.id]:{}}));}} onSend={note=>void sendOrder(note)} onTransferBill={canTransfer&&canSplit&&selected.id>0?billNo=>billTransferController.current?.open(billNo):undefined} onPayBill={billNo=>{if(navigator.onLine)paymentController.current?.open(billNo);}} onPay={()=>{if(navigator.onLine)paymentController.current?.open();}} onBusy={setItemCancelBusy} onSavedChanged={async()=>{if(!await refreshAffected(selectedSession?.id))throw new Error('Chưa đồng bộ được thay đổi món.');}} sendDisabled={!online||sending||paymentPending||transferPending||tablePending||menuPending||billPending||cancelTablePending||itemCancelBusy||(!pending&&((!count&&!currentOrders.some(orderNeedsNotice))||!lastSync||unavailableDraft))||!!pending&&pending.tableId!==selected.id} feedback={<><OfflineNotice online={online} lastSync={lastSync}/>{pendingPaymentAmount&&pendingPaymentAmount.tableId!==selected.id&&<aside className="notice" role="status">Thanh toán {placeName(pendingPaymentAmount.tableId)} đang chờ. Mở Kiểm tra thanh toán để đối chiếu.</aside>}{error&&<aside className="notice error-notice" role="alert">{error}</aside>}{syncError&&<aside className="notice error-notice" role="alert">{syncError}</aside>}{unavailableDraft&&!pending&&<aside role="alert" className="notice error-notice">Có món đã hết hoặc ngừng bán. Chọn lại trước khi gửi.</aside>}{pending&&!sending&&!pending.selection&&<aside className="notice" role="status">Đơn chờ xác nhận — {placeName(pending.tableId)}. Giữ nguyên yêu cầu để tránh trùng đơn.</aside>}</>}/>}
  <div className="pos-legacy-operations"> <TableActions label={selected&&selected.id<0?'Thao tác đơn':'Thao tác bàn'} key={`table-actions:${session!.user.id}`} visible={(canTransfer||canSplit||canCancelTable)&&!!((selected&&currentOrders.length)||transferPending||billMovePending||linkPending||cancelTablePending)} active={view==='service'} pending={transferPending||billMovePending||linkPending||cancelTablePending} title={selected?.name??'Yêu cầu chờ'}>
  {profile.linked_tables&&canTransfer&&canSplit&&<TableLinkPanel key={`table-link:${session!.user.id}`} userId={session!.user.id} table={selected&&selected.id>0&&selected.service_type!=='takeaway'?selected:null} tables={tables} sessions={sessions} disabled={!online||cancelTablePending||itemCancelBusy||tablePending||menuPending||paymentPending||transferPending||billMovePending||billTablePending||!!pending||sending||!!syncError||!lastSync||Object.values(drafts).some(d=>Object.values(d).some(n=>n>0))} onPending={setLinkPending} onChanged={async()=>{await refresh(true);if(!lastRefreshOk.current)throw new Error('Chưa đồng bộ được nhóm bàn. Giữ nguyên mã và Thử lại cùng mã gộp bàn.');}}/>}
  {canTransfer&&<TransferPanel key={`transfer:${session!.user.id}`} userId={session!.user.id} table={selected&&selected.id>0&&!selectedSession?.member_table_ids?.length?selected:null} tables={dineTables} sessions={sessions} disabled={cancelTablePending||itemCancelBusy||billPending||tablePending||menuPending||paymentPending||!!pending||sending||!!syncError||!lastSync||Object.values(drafts).some(d=>Object.values(d).some(n=>n>0))} onPending={setTransferPending} onTransferred={async id=>{await refresh(true);if(!lastRefreshOk.current)throw new Error('Chưa đồng bộ được bàn sau khi chuyển. Giữ mã và thử lại cùng yêu cầu.');setSelected(tables.find(t=>t.id===id)??null);}}/>}
