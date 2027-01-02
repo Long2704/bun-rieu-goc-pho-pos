@@ -125,20 +125,23 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
  const [head,...days]=pos.values as unknown[][];
  const [labels,...history]=(combo?.values??[]) as unknown[][];
  if(withCombo&&comboHeaders.some((v,i)=>labels?.[i]!==v))throw Error('Kiểm tra tiêu đề Combo 69K ở K19:X19.');
- if(!head||headers.some((v,i)=>head[i]!==v))throw Error('Các cột POS không đúng mẫu.');
+ const groupedHeaders=[...headers.slice(0,26),...headers.slice(-2),...headers.slice(26,-2)];
+ const grouped=head&&groupedHeaders.every((v,i)=>head[i]===v);
+ if(!head||!grouped&&headers.some((v,i)=>head[i]!==v))throw Error('Các cột POS không đúng mẫu.');
  const data:{range:string;values:number[][]}[]=[];
  const changed:string[]=[];
  let updates=0;
  for(const full of rows){
  if(full.length!==rows[0].length||(!withCombo&&full.length!==width))throw Error('Thiếu dữ liệu combo.');
- const row=full.slice(0,width);
+ const source=full.slice(0,width);
+ const row=grouped?[...source.slice(0,24),...source.slice(-2),...source.slice(24,-2)]:source;
  const s=String(row[0]),serial=Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6)+'T00:00:00Z')/86400000+25569;
  const matches=days.filter(d=>d[0]===serial);
  if(matches.length!==1)throw Error('Ngày '+s+' không có trong sổ hoặc bị trùng. Chưa ghi dữ liệu.');
  const current=matches[0],line=days.indexOf(current)+4;
  if(current[1]!=null&&current[1]!==''&&current[1]!==row[0])throw Error('Mã ngày sai. Đã dừng đồng bộ.');
  if(row.length!==headers.length-3||!row[2])throw Error('Sai cấu trúc dữ liệu đồng bộ.');
- const stored=[...current.slice(1,18),...current.slice(19,26),...current.slice(27,headers.length)];
+ const stored=[...current.slice(1,18),...current.slice(19,grouped?28:26),...current.slice(grouped?29:27,headers.length)];
  const posSame=stored.length===row.length&&row.every((v,i)=>stored[i]===v);
  let comboChanged=false;
  if(withCombo){
@@ -153,8 +156,8 @@ export async function sendRows(id:string,token:string,rows:number[][],signal:Abo
  if(comboChanged||!posSame&&stored.some(v=>v!=null&&v!==''))changed.push(s.slice(6)+'/'+s.slice(4,6)+'/'+s.slice(0,4));
  if(posSame){updates++;continue;}
  data.push({range:'POS!B'+line+':R'+line,values:[row.slice(0,17)]});
- data.push({range:'POS!T'+line+':Z'+line,values:[row.slice(17,24)]});
- data.push({range:'POS!AB'+line+':BA'+line,values:[row.slice(24)]});
+ data.push({range:'POS!T'+line+(grouped?':AB':':Z')+line,values:[row.slice(17,grouped?26:24)]});
+ data.push({range:(grouped?'POS!AD':'POS!AB')+line+':BA'+line,values:[row.slice(grouped?26:24)]});
  updates++;
  }
  if(!data.length)return 'Đã khớp '+rows.length+' ngày. Không cần ghi lại.';

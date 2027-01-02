@@ -23,6 +23,24 @@ globalThis.fetch=async (url,options)=>{
 };
 const send=()=>sendRows('demo','mock',[row],new AbortController().signal);
 await send();await send();assert.equal(writes,1);
+{
+ const original=globalThis.fetch;
+ const grouped=[...headers.slice(0,26),...headers.slice(-2),...headers.slice(26,-2)];
+ let saved=[46371],count=0;
+ globalThis.fetch=async(url,options)=>{
+  if(!options.method)return Response.json({values:[grouped,saved]});
+  const {data}=JSON.parse(options.body);
+  assert.deepEqual(data.map(d=>d.range),['POS!B4:R4','POS!T4:AB4','POS!AD4:BA4']);
+  assert.deepEqual(data[1].values[0].slice(-2),[20,2]);
+  assert.deepEqual(data[2].values[0],row.slice(24,-2));
+  saved=[46371,...data[0].values[0],'OK',...data[1].values[0],'OK',...data[2].values[0]];
+  count++;
+  return Response.json({responses:data.map(updatedData=>({updatedData}))});
+ };
+ for(let i=0;i<2;i++)await sendRows('demo','mock',[[...row.slice(0,-2),20,2]],new AbortController().signal);
+ assert.equal(count,1);
+ globalThis.fetch=original;
+}
 days[14][1]=20261216;await assert.rejects(send,/Mã ngày/);
 days[14]=[46371,20261215,100];globalThis.window={confirm:()=>false};await send();assert.equal(writes,1);
 days.push([46371]);await assert.rejects(send,/trùng/);
