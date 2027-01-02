@@ -76,6 +76,17 @@ try{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
  }
+ for(const width of [320,390]){
+ await page.setViewportSize({width,height:844})
+ const menu=page.locator('.management-menu')
+ await menu.locator('summary').click()
+ assert.equal(await menu.locator("section button").count(),6)
+ await page.waitForTimeout(350)
+ await page.screenshot({path:'/workspace/artifacts/menu'+width+'.png'})
+ await page.keyboard.press('Escape')
+ assert.equal(await menu.evaluate(el=>el.open),false)
+ await page.screenshot({path:'/workspace/artifacts/bar'+width+'.png'})
+ }
  console.log(writes,errors);
  assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
 }finally{await browser.close();}

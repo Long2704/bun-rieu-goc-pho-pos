@@ -81,6 +81,7 @@ import './cream-pos-theme.css';
 import './viewport';
 import useMenuGroups from './useMenuGroups';
 import './menu-groups.css';
+import './station-navigation.css';
 import {TableProgress} from './TableProgress';
 type View='employees'|'tables'|'service'|'kitchen'|'drinks'|'menu'|'revenue'|'audit'|'invoices';
 type Item={id:string;name:string;price:number;category:string;is_out:boolean};
@@ -526,13 +527,41 @@ function App(){
  const showTableMap=view==='service'&&!selected;
  const rememberTableScroll=useScrollMemory('.table-grid',showTableMap&&!!profile&&!loading,tableFilter,JSON.stringify([session?.user.id,tableSearch]));
  const titles:Record<View,string>={service:selected?(showTableMenu?'Gọi món':'Đơn đã gọi'):'Sơ đồ bàn',kitchen:'Khu vực bếp',drinks:'Khu vực nước',tables:'Quản lý bàn',menu:'Quản lý thực đơn',revenue:'Báo cáo',audit:'Nhật ký hoạt động',invoices:'Hóa đơn gần đây',employees:'Quản lý nhân viên'};
+ const drinkQueue=sharedDrinkCount??(drinkCount&&drinkCount.userId===session?.user.id?drinkCount.count:0);
+ function closeManagement(){
+  const menu=managementNav.current;
+  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
+ }
  const stationHeader=(view==='kitchen'||view==='drinks')&&!!profile&&!recovering&&!profile.must_change_password&&!loading;
  const logoutControl=<button className="logout-button" disabled={busy||!!profile&&!profile.must_change_password&&locked} onClick={logout}>Đăng xuất</button>;
  const syncControl=<button aria-label="Đồng bộ" title="Đồng bộ dữ liệu" onClick={()=>{if(session)void manualSync(session.user.id,async()=>{imageStore?.invalidate();if(canServeDrinks)setDrinkManualRevision(revision=>revision+1);await refresh(true,true,false,false,true);if(!catalogBundled.current)await refreshGroups();});}}><PosIcon name="refresh"/><span>Đồng bộ</span></button>;
  return <PresetContext.Provider value={profile?.quick_notes??defaults}><div data-view={view} className={`pos-app${profile&&!recovering&&!profile.must_change_password&&!loading?' has-staff-shell':''}${view==='service'&&selected?' has-pos-workspace pos-workspace-'+posScreen:''}`}><header className="app-header"><a className="brand" href="#" onClick={e=>{e.preventDefault();if(profile)navigate(profile.role==='bep'?'kitchen':'service');}}><img className="brand-mark" src="/brand/goc-pho-logo.webp" alt="Logo Bún Riêu Góc Phố" width={54} height={54}/><span><strong>Bún Riêu Góc Phố</strong><small>QUẢN LÝ BÁN HÀNG</small></span></a>
  {session&&!recovering&&!stationHeader&&<div className="account"><span className="account-name">{profile?.name??'Nhân viên'}{profile?.role!=='admin'&&<small>{profile?roles[profile.role]:''}</small>}</span>{logoutControl}</div>}</header>
- {profile&&!recovering&&!profile.must_change_password&&!loading&&<div className="app-navigation"><nav aria-label="Chức năng">{permitted(profile,'orders.read')&&<button aria-label="Phục vụ" aria-pressed={view==='service'} onClick={()=>navigate('service')}><PosIcon name="grid"/><span className="nav-label-desktop">Sơ đồ bàn</span><span className="nav-label-mobile">Phục vụ</span></button>}<button aria-pressed={view==='kitchen'} onClick={()=>navigate('kitchen')}><PosIcon name="kitchen"/>Bếp ({cooking.length})</button>{canServeDrinks&&<button className="drinks-nav" aria-pressed={view==='drinks'} onClick={()=>navigate('drinks')}><POSIcon name="cup"/>Nước ({sharedDrinkCount??(drinkCount&&drinkCount.userId===session?.user.id?drinkCount.count:0)})</button>}
- {!canManage&&canReadInvoices&&<button className="mobile-invoices" aria-pressed={view==='invoices'} onClick={()=>navigate('invoices')}><PosIcon name="invoice"/>Hóa đơn của tôi</button>}{canManage&&<details ref={managementNav} data-active={view!=='service'&&view!=='kitchen'&&view!=='drinks'} className="management-menu"><summary><PosIcon name="menu"/>Quản lý<PosIcon name="chevron"/></summary><div className="management-dropdown"><small>QUẢN LÝ QUÁN</small>{permitted(profile,'employees.manage')&&<button onClick={()=>navigate('employees')}><PosIcon name="employees"/>Quản lý nhân viên</button>}{permitted(profile,'menu.manage')&&<><button onClick={()=>navigate('menu')}><PosIcon name="menu"/>Quản lý thực đơn</button><button onClick={()=>navigate('tables')}><PosIcon name="tables"/>Quản lý bàn</button></>}{(permitted(profile,'reports.read')||permitted(profile,'reports.operations'))&&<button onClick={()=>navigate('revenue')}><PosIcon name="report"/>{'Báo cáo'}</button>}{permitted(profile,'audit.read')&&<button onClick={()=>navigate('audit')}><PosIcon name="audit"/>Nhật ký hoạt động</button>}{canReadInvoices&&<button onClick={()=>navigate('invoices')}><PosIcon name="invoice"/>Hóa đơn gần đây</button>}</div></details>}
+ {profile&&!recovering&&!profile.must_change_password&&!loading&&<div className="app-navigation"><nav aria-label="Chức năng">{permitted(profile,'orders.read')&&<button aria-label="Phục vụ" aria-pressed={view==='service'} onClick={()=>navigate('service')}><PosIcon name="grid"/><span className="nav-label-desktop">Sơ đồ bàn</span><span className="nav-label-mobile">Phục vụ</span></button>}<button aria-label={`Bếp (${cooking.length})`} aria-pressed={view==='kitchen'} onClick={()=>navigate('kitchen')}>
+  <span className="station-icon"><PosIcon name="kitchen"/>{cooking.length>0&&<b>{cooking.length}</b>}</span>Bếp<span className="station-desktop-count"> ({cooking.length})</span>
+ </button>
+ {canServeDrinks&&<button className="drinks-nav" aria-label={`Nước (${drinkQueue})`} aria-pressed={view==='drinks'} onClick={()=>navigate('drinks')}>
+  <span className="station-icon"><POSIcon name="cup"/>{drinkQueue>0&&<b>{drinkQueue}</b>}</span>Nước<span className="station-desktop-count"> ({drinkQueue})</span>
+ </button>}
+ {!canManage&&canReadInvoices&&<button className="mobile-invoices" aria-label="Hóa đơn của tôi" aria-pressed={view==='invoices'} onClick={()=>navigate('invoices')}><PosIcon name="invoice"/>Hóa đơn</button>}
+ {canManage&&<details ref={managementNav} data-active={view!=='service'&&view!=='kitchen'&&view!=='drinks'} className="management-menu"
+   onKeyDown={e=>{if(e.key==='Escape'&&e.currentTarget.open)closeManagement();}}>
+  <summary><PosIcon name="briefcase"/>Quản lý<PosIcon name="chevron"/></summary>
+  <div className="station-scrim" aria-hidden="true" onClick={closeManagement}/>
+  <div className="management-dropdown">
+   <header><strong>Quản lý quán</strong><button type="button" aria-label="Đóng quản lý" onClick={closeManagement}><POSIcon name="close"/></button></header>
+   <section aria-label="Kinh doanh">
+    {(permitted(profile,'reports.read')||permitted(profile,'reports.operations'))&&<button aria-pressed={view==='revenue'} onClick={()=>navigate('revenue')}><PosIcon name="report"/>Báo cáo</button>}
+    {canReadInvoices&&<button aria-pressed={view==='invoices'} aria-label="Hóa đơn gần đây" onClick={()=>navigate('invoices')}><PosIcon name="invoice"/>Hóa đơn</button>}
+    {permitted(profile,'audit.read')&&<button aria-pressed={view==='audit'} aria-label="Nhật ký hoạt động" onClick={()=>navigate('audit')}><PosIcon name="audit"/>Nhật ký</button>}
+   </section>
+   <section aria-label="Thiết lập quán">
+    {permitted(profile,'menu.manage')&&<button aria-pressed={view==='menu'} aria-label="Quản lý thực đơn" onClick={()=>navigate('menu')}><PosIcon name="book"/>Thực đơn</button>}
+    {permitted(profile,'tables.manage')&&<button aria-pressed={view==='tables'} aria-label="Quản lý bàn" onClick={()=>navigate('tables')}><PosIcon name="tables"/>Bàn</button>}
+    {permitted(profile,'employees.manage')&&<button aria-pressed={view==='employees'} aria-label="Quản lý nhân viên" onClick={()=>navigate('employees')}><PosIcon name="employees"/>Nhân viên</button>}
+   </section>
+  </div>
+ </details>}
  <div className="desktop-nav-links">
  {canReadInvoices&&<button aria-pressed={view==='invoices'} aria-label={canManage?'Hóa đơn gần đây':'Hóa đơn của tôi'} onClick={()=>navigate('invoices')}><PosIcon name="invoice"/><span>Hóa đơn</span></button>}
  {permitted(profile,'menu.manage')&&<button aria-pressed={view==='menu'} aria-label="Quản lý thực đơn" onClick={()=>navigate('menu')}><PosIcon name="book"/><span>Thực đơn</span></button>}

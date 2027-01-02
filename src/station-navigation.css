@@ -1,0 +1,43 @@
+.station-icon {position:relative;display:inline-flex}
+.station-icon b {display:none}
+@media(max-width:1023px){
+ .app-navigation .station-desktop-count{display:none}
+ .pos-app .app-navigation>nav{gap:4px}
+ .pos-app .app-navigation>nav>:is(button,.management-menu){flex:1 1 0;min-width:0;margin:0;padding:0}
+ .pos-app .app-navigation>nav>button,.pos-app .app-navigation>nav .management-menu>summary{
+  width:100%;height:60px;min-height:60px;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  padding:0;gap:5px;font-size:12px;font-weight:600;line-height:1.2;border-radius:16px;
+  color:#74503b;background:transparent;box-shadow:none;border:0;
+ }
+ .pos-app .app-navigation>nav>button svg,.pos-app .app-navigation>nav .management-menu>summary svg:first-child{width:23px;height:23px;color:inherit}
+ .pos-app .app-navigation>nav>button[aria-pressed=true],.pos-app .app-navigation>nav .management-menu[data-active=true]>summary{
+  background:#ffead3;color:#a83c00;font-weight:750
+ }
+ .pos-app .app-navigation>nav .management-menu[open]>summary{
+  color:white;background:linear-gradient(120deg,#c54c09,#a63b04)
+ }
+ .pos-app .app-navigation>nav:has(.management-menu[open])>button[aria-pressed=true]{background:transparent;color:#74503b;font-weight:600}
+ .station-icon b{display:grid;place-items:center;position:absolute;left:70%;top:-6px;min-width:19px;height:19px;
+  padding:0 4px;border-radius:12px;background:#cb4105;color:white;border:1.5px solid #fffaf3;font:700 11px/1 system-ui}
+ .station-scrim{position:absolute;bottom:100%;left:0;right:0;height:100dvh;background:#321b1038;z-index:20}
+ .app-navigation .management-dropdown{max-width:480px;margin-inline:auto;bottom:calc(100% + 10px);
+  border-radius:22px;padding:12px 14px 16px;gap:9px;background:#fffaf4;border:1px solid #fff;box-shadow:0 8px 30px #39180026;
+  max-height:calc(100dvh - 112px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));overscroll-behavior:contain}
+ .management-dropdown header{display:flex;align-items:center;justify-content:space-between;padding-left:4px;color:#54270f;font-size:18px}
+ .management-dropdown header button{display:grid;place-items:center;width:36px;min-height:36px;border-radius:50%;padding:0;background:#f7ebdf;border:none;margin:0;color:#6e3a1b}
+ .management-dropdown header svg{width:18px;height:18px}
+ .management-dropdown section{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:8px}
+ .management-dropdown section:empty{display:none}
+ .management-dropdown section button{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-width:0;min-height:78px;gap:8px;border-radius:14px;border:1px solid #ecdccf;background:white;
+  color:#562c16;font-size:13px;font-weight:600;padding:8px 1px;margin:0;line-height:1.2}
+ .management-dropdown section .pos-icon{width:24px;height:24px;color:#b44707}
+ .management-dropdown section+section .pos-icon{color:#346c5f}
+ .management-dropdown section button:is([aria-pressed=true],:active){background:#ffebd4;border-color:#eb9c58}
+}
+@media(max-width:1023px){
+ .pos-app.has-staff-shell:not(.has-pos-workspace)>.app-navigation{background:#fffbf6}
+ .app-navigation .management-menu>summary:focus:not(:focus-visible){outline:none}
+ .app-navigation .management-menu>summary:focus-visible{outline:2px solid #b94a09;outline-offset:-2px}
+ .app-navigation .management-menu[open]>summary:focus-visible{outline:2px solid #ffcf97;outline-offset:-4px}
+}
